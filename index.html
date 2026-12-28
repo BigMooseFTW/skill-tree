@@ -108,6 +108,7 @@ dialog::backdrop{background:#000b}
 #toast{position:fixed;inset:calc(10px + env(safe-area-inset-top)) 12px auto;width:auto;max-width:480px;margin:0 auto;padding:12px 16px;border:2px solid var(--go);border-radius:16px;background:#18221d;color:var(--ink);pointer-events:none}
 #toast:popover-open{display:flex;gap:14px;align-items:center}#toast span,#toast b{display:block}#toast b{font:800 22px/1.1 var(--head)}#toast .medal{flex:none;width:56px;height:62px}
 .past{border-top:1px solid #2c3a33}.past summary{min-height:64px;padding:10px 0;cursor:pointer}.past summary b{font:800 21px/1.1 var(--head)}.past summary span{display:block;padding-left:18px}
+.medalist{list-style:none;padding:0}.medalist li{display:flex;gap:14px;align-items:flex-start;padding:14px 0;border-top:1px solid #26332c}.medalist .medal{flex:none;width:72px;height:79px}.medalist li>div{flex:1;min-width:0}.medalist span{display:block;line-height:1.3}.medalist b{display:block;font:800 20px/1.15 var(--head)}.medalist .tier{color:var(--c);font-weight:700}.medalist .todo .tier{color:var(--soft)}.medalist .bar{height:10px;border-radius:5px;background:#26332c;margin:6px 0;overflow:hidden}.medalist .bar i{display:block;height:100%;background:var(--go)}
 .medals{list-style:none;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:20px 12px}.medals li{text-align:center}.medals .medal{width:92px;height:101px}.medals b,.medals span{display:block;line-height:1.2}.medals b{font:800 19px/1.15 var(--head);margin:6px 0 4px}.medals .todo b{color:var(--soft)}
 .goal{background:var(--panel);border-radius:16px;padding:14px 16px;margin-top:16px}.goal .bar{height:14px;border-radius:7px;background:#0d1411;margin:12px 0 6px;overflow:hidden}.goal .bar i{display:block;height:100%;background:var(--c)}.gear span span{display:block;font-size:14px;font-weight:400;line-height:1.3}.gear[data-short]{text-align:left;gap:12px;padding:12px 16px}.gear i{flex:none}
 .rows.warm{margin-top:4px}.rows.warm button{min-height:44px;display:flex;gap:12px;align-items:center;padding:4px 10px}.rows.warm i{font-style:normal;font-weight:700;width:18px;color:var(--soft)}.rows.warm [aria-current] button{outline:2px solid var(--go);border-radius:12px}
@@ -261,24 +262,40 @@ const DATA = {
     // Claude's own guesses
     "push-wall": 25, "push-trx": 64, "push-trxfeet": 68, "push-narrow": 64, "push-wide": 64, "push-slow": 64, "push-stagger": 64, "pull-up": 100, "chin-up": 100, "pull-lower": 100, "chin-lower": 100, "pull-wide": 100, "pull-high": 100, "chin-close": 100, "chin-slow": 100, "towel-pull": 100, "l-pull": 100, "muscle-up": 100, "dip": 100, "bar-dip": 100
   },
-  // Badges, kept once earned. "move" is the drawing; the rules are in BADGE_RULES below.
+  // Badges, kept once earned. "move" is the drawing; the counting is in COUNTS and BADGE_RULES below.
+  // Ranked: tiers are what Bronze, Silver, Gold, Platinum and Diamond take. "one" and "many" name what's counted.
+  medals: {
+    workouts:  { name: "Showing up", how: "Finish workouts", one: "workout", many: "workouts", tiers: [1, 10, 30, 75, 150], move: "squat-body" },
+    streak:    { name: "Consistency", how: "3 workouts a week, weeks in a row. A 2-workout week keeps your streak but doesn't add to it. Easy weeks and max weeks count like any other", one: "week in a row", many: "weeks in a row", tiers: [3, 6, 12, 24, 52], move: "climber" },
+    month:     { name: "Solid weeks", how: "At least 2 workouts a week, weeks in a row", one: "week in a row", many: "weeks in a row", tiers: [4, 8, 16, 32, 52], move: "plank" },
+    "full-body": { name: "Nothing skipped", how: "Finish every planned set of a full workout. Stopping a move that hurts doesn't cost you", one: "full workout", many: "full workouts", tiers: [1, 10, 30, 75, 150], move: "lunge" },
+    high:      { name: "High mark", how: "Your best rank on any move", rank: "on any move", tiers: [1, 2, 3, 4, 5], move: "push-feetup" },
+    "all-round": { name: "No weak links", how: "Reach the rank in all 10 muscle groups", rank: "in all 10 muscle groups", tiers: [1, 2, 3, 4, 5], move: "side-star" },
+    moves:     { name: "Collector", how: "Rank different moves", one: "move", many: "moves", tiers: [5, 15, 30, 60, 100], move: "frog" },
+    goal:      { name: "Called it", how: "Reach monthly goals", one: "goal", many: "goals", tiers: [1, 3, 6, 12, 24], move: "push-trx" },
+    maxes:     { name: "Max out", how: "Finish all 3 days of a max week", one: "max week", many: "max weeks", tiers: [1, 3, 6, 12, 24], move: "push-archer" },
+    paced:     { name: "Under control", how: "Do sets with the pacer", one: "set", many: "sets", tiers: [10, 50, 150, 400, 1000], move: "push-slow" },
+    quick:     { name: "Explosive", how: "Do explosive sets", one: "set", many: "sets", tiers: [4, 25, 75, 200, 500], move: "push-clap" },
+    fighter:   { name: "Fight night", how: "Log Muay Thai classes", one: "class", many: "classes", tiers: [1, 10, 30, 75, 150], move: "pistol" },
+    both:      { name: "Double duty", how: "Lift and do Muay Thai in the same week", one: "week", many: "weeks", tiers: [1, 4, 12, 26, 52], move: "lunge-jump" },
+    // Monthly: start over on the 1st. need is what one month takes; tiers count the months you've won
+    "m-work":  { name: "Busy month", how: "10 workouts in one calendar month", monthly: true, need: 10, unit: "workouts", one: "month", many: "months", tiers: [1, 3, 6, 12, 24], move: "jump-squat" },
+    "m-best":  { name: "Record month", how: "Beat 5 of your own bests in workouts in one month", monthly: true, need: 5, unit: "bests beaten", one: "month", many: "months", tiers: [1, 3, 6, 12, 24], move: "pull-high" },
+    "m-mix":   { name: "Mix it up", how: "Train 15 different moves in one month", monthly: true, need: 15, unit: "moves", one: "month", many: "months", tiers: [1, 3, 6, 12, 24], move: "superman" }
+  },
+  // One-time milestones
   badges: {
     "first-push":  { name: "First floor push-up", how: "Log 1 floor push-up", move: "push-floor" },
-    "first-day":   { name: "Day one", how: "Finish a workout", move: "squat-body" },
-    "ten-days":    { name: "Ten deep", how: "Finish 10 workouts", move: "plank" },
-    "thirty-days": { name: "Thirty strong", how: "Finish 30 workouts", move: "push-archer" },
-    "month":       { name: "Four weeks solid", how: "2 workouts a week, 4 weeks in a row", move: "climber" },
-    "full-body":   { name: "Nothing skipped", how: "Finish every set of a full workout", move: "lunge" },
     "first-pull":  { name: "Over the bar", how: "Log 1 strict pull-up", move: "pull-up" },
     "first-chin":  { name: "Chin up", how: "Log 1 strict chin-up", move: "chin-up" },
-    "silver":      { name: "Silver lining", how: "Reach Silver on any move", move: "hollow" },
-    "gold":        { name: "Gold standard", how: "Reach Gold on any move", move: "push-feetup" },
-    "all-round":   { name: "No weak links", how: "Rank a move in all 10 muscle groups", move: "side-star" },
-    "rare":        { name: "Top 5%", how: "Reach a Top 5% rank on any move", move: "human-flag" },
-    "goal":        { name: "Called it", how: "Reach a monthly goal", move: "push-trx" },
-    "fighter":     { name: "Fight night", how: "Log a Muay Thai class", move: "pistol" },
-    "both":        { name: "Double duty", how: "Lift and do Muay Thai in the same week", move: "lunge-jump" }
+    "first-dip":   { name: "Locked out", how: "Log 1 strict dip", move: "dip" },
+    "first-hand":  { name: "Upside down", how: "Hold a wall handstand for 10 seconds", move: "wall-hs" },
+    "first-legs":  { name: "One-legged", how: "Log 1 pistol squat on each side", move: "pistol" },
+    "first-over":  { name: "Up and over", how: "Log 1 muscle-up", move: "muscle-up" },
+    "rare":        { name: "Top 5%", how: "Reach a Top 5% rank on any move", move: "human-flag" }
   },
+  // Badges from before they had ranks: which ranked badge and how many tiers they turn into
+  oldBadges: { "first-day": ["workouts", 1], "ten-days": ["workouts", 2], "thirty-days": ["workouts", 3], month: ["month", 1], "full-body": ["full-body", 1], silver: ["high", 2], gold: ["high", 3], "all-round": ["all-round", 1], goal: ["goal", 1], fighter: ["fighter", 1], both: ["both", 1] },
   // Muay Thai: within this many hours, these tracks do one set less
   fight: { hours: 24, tracks: ["legs", "core"] },
   // Levels: sessions at target needed to open the next one. A session is "tough" when your
@@ -474,20 +491,20 @@ const DATA = {
   moves: {
     // ---- Chest ----
     "push-wall": { name: "Wall push-up", muscle: "chest", also: ["triceps", "shoulders"], target: "reps", gear: ["wall"], swap: ["push-raised"], cues: ["Hands at chest height, feet a step back.", "Keep one straight line from head to heels.", "Bring your chest to the wall, then press away."] },
-    "push-raised": { name: "Hands-raised push-up", muscle: "chest", also: ["triceps", "shoulders"], target: "reps", gear: ["floor"], swap: ["push-wall"], cues: ["Use something heavy that can't slide.", "Squeeze your glutes so your hips don't sag.", "Lower your chest to the edge."] },
+    "push-raised": { name: "Incline push-up", muscle: "chest", also: ["triceps", "shoulders"], target: "reps", gear: ["floor"], swap: ["push-wall"], cues: ["Use something heavy that can't slide.", "Squeeze your glutes so your hips don't sag.", "Lower your chest to the edge."] },
     "push-floor": { name: "Floor push-up", muscle: "chest", also: ["triceps", "shoulders", "core"], target: "reps", gear: ["floor"], swap: ["push-wall"], cues: ["Hands just wider than your shoulders.", "Elbows point back at an angle, not straight out.", "Chest close to the floor, then lock out."] },
     "push-feetup": { name: "Feet-up push-up", muscle: "chest", also: ["shoulders", "triceps"], target: "reps", gear: ["floor"], swap: ["push-wall"], cues: ["Put your feet on something that can't slide.", "Brace so your lower back stays flat.", "Lower under control; don't dive."] },
     "push-trx": { name: "TRX push-up", muscle: "chest", also: ["triceps", "shoulders", "core"], target: "reps", gear: ["trx", "floor"], swap: ["push-feetup"], cues: ["Check the anchor before you load it.", "Hold the handles still before each rep.", "Step your feet back to make it harder."] },
-    "one-arm-push": { name: "One-arm push-up", muscle: "chest", also: ["triceps", "core"], from: "one-arm-raised", target: "feat", side: true, gear: ["floor"], needs: { "push-archer": 8, "push-floor": 30, "side-plank": 45 }, cues: ["Set your feet wide.", "Keep your hips level as you lower.", "Start with your hand on something raised."] },
+    "one-arm-push": { name: "One-arm push-up", muscle: "chest", also: ["triceps", "core"], from: "one-arm-raised", target: "feat", side: true, gear: ["floor"], needs: { "push-archer": 8, "side-plank": 45 }, cues: ["Set your feet wide.", "Keep your hips level as you lower.", "Start with your hand on something raised."] },
     "bar-dip": { name: "Straight-bar dip", muscle: "chest", also: ["triceps", "shoulders"], from: "push-trx", target: "heavy", gear: ["openbar"], swap: ["push-narrow", "push-wall"], needs: { "push-floor": 20 }, cues: ["Needs a fixed bar with space above it, not a doorway bar.", "Lean forward over the bar.", "Press until your arms are straight."] },
     "push-knee": { name: "Knee push-up", muscle: "chest", also: ["triceps", "shoulders"], from: "push-wall", target: "reps", gear: ["floor"], swap: ["push-wall"], cues: ["Knees down, one straight line from head to knees.", "Hands just wider than your shoulders.", "Lower your chest, then press away."] },
     "push-wide": { name: "Wide push-up", muscle: "chest", also: ["shoulders", "triceps"], from: "push-floor", target: "reps", gear: ["floor"], swap: ["push-wall"], cues: ["Hands about a hand-width wider than usual.", "Don't let your elbows drift up toward your ears.", "Stop short if your shoulders pinch."] },
     "push-slow": { name: "Slow push-up", muscle: "chest", also: ["triceps", "shoulders"], from: "push-floor", target: "reps", gear: ["floor"], swap: ["push-wall"], cues: ["Take 3 seconds down.", "Pause for 1 second near the floor.", "Press up smoothly."] },
     "push-stagger": { name: "Staggered push-up", muscle: "chest", also: ["triceps", "shoulders", "core"], from: "push-floor", target: "reps", side: true, gear: ["floor"], swap: ["push-wall"], cues: ["One hand forward, one hand back by your ribs.", "Keep your hips square to the floor.", "Swap hands for the other side."] },
-    "push-clap": { name: "Clap push-up", muscle: "chest", also: ["triceps", "shoulders"], from: "push-slow", target: "heavy", gear: ["floor"], swap: ["push-wall"], needs: { "push-floor": 20, "push-slow": 10 }, needsFast: { "push-floor": 5 }, cues: ["Lower under control, then push the floor away fast.", "Land with soft elbows.", "Skip the clap until your hands clearly leave the floor."] },
+    "push-clap": { name: "Clap push-up", muscle: "chest", also: ["triceps", "shoulders"], from: "push-slow", target: "heavy", gear: ["floor"], swap: ["push-wall"], needs: { "push-slow": 10 }, needsFast: { "push-floor": 5 }, cues: ["Lower under control, then push the floor away fast.", "Land with soft elbows.", "Skip the clap until your hands clearly leave the floor."] },
     "push-archer": { name: "Archer push-up", muscle: "chest", also: ["triceps", "shoulders", "core"], from: "push-wide", target: "heavy", side: true, gear: ["floor"], swap: ["push-wall"], cues: ["Set your hands very wide.", "Bend one arm and keep the other straight.", "Shift your chest over the bending arm."] },
     "push-typewriter": { name: "Typewriter push-up", muscle: "chest", also: ["triceps", "shoulders", "core"], from: "push-archer", target: "feat", gear: ["floor"], swap: ["push-wall"], needs: { "push-archer": 8 }, cues: ["Lower to one side as in an archer push-up.", "Stay low and slide across to the other side.", "One full trip across is one rep."] },
-    "one-arm-raised": { name: "Hands-raised one-arm push-up", muscle: "chest", also: ["triceps", "core"], from: "push-archer", target: "heavy", side: true, gear: ["step"], swap: ["push-archer"], needs: { "push-archer": 5, "side-plank": 30 }, cues: ["Put one hand on something heavy that can't slide.", "Feet wide, free hand behind your back.", "Use a lower surface as you get stronger."] },
+    "one-arm-raised": { name: "Incline one-arm push-up", muscle: "chest", also: ["triceps", "core"], from: "push-archer", target: "heavy", side: true, gear: ["step"], swap: ["push-archer"], needs: { "push-archer": 5, "side-plank": 30 }, cues: ["Put one hand on something heavy that can't slide.", "Feet wide, free hand behind your back.", "Use a lower surface as you get stronger."] },
     "trx-press": { name: "TRX chest press", muscle: "chest", also: ["triceps", "shoulders", "core"], from: "push-wall", target: "reps", gear: ["trx"], swap: ["push-wall"], cues: ["Face away from the anchor and lean forward.", "Lower your chest between the handles.", "Step your feet back to make it harder."] },
     "trx-fly": { name: "TRX chest fly", muscle: "chest", also: ["shoulders", "core"], from: "trx-press", target: "reps", gear: ["trx"], swap: ["push-wall"], cues: ["Face away from the anchor with a slight bend in your elbows.", "Open your arms wide and stop at shoulder height.", "Squeeze your chest to close them."] },
     "trx-one-press": { name: "One-arm TRX chest press", muscle: "chest", also: ["triceps", "core"], from: "trx-press", target: "heavy", side: true, gear: ["trx"], swap: ["push-wall"], cues: ["Stand more upright than usual to start.", "Keep your hips and shoulders square.", "Press without twisting."] },
@@ -497,14 +514,14 @@ const DATA = {
     // ---- Shoulders ----
     "pike": { name: "Pike push-up", muscle: "shoulders", also: ["triceps"], from: "pike-raised", target: "heavy", gear: ["floor"], cues: ["Hips high, body in an upside-down V.", "Lower the top of your head toward the floor.", "Press back up and away."] },
     "wall-hs": { name: "Wall handstand hold", muscle: "shoulders", also: ["core", "triceps"], from: "pike", target: "skill", gear: ["wall", "floor"], needs: { "push-floor": 20, pike: 8, plank: 60 }, cues: ["Learn to come down safely before you hold for time.", "Push the floor away and squeeze your glutes.", "Clear the space around you."] },
-    "hspu": { name: "Wall handstand push-up", muscle: "shoulders", also: ["triceps"], from: "hspu-lower", target: "feat", gear: ["wall", "floor"], needs: { "hspu-lower": 5, "wall-hs": 45, pike: 15 }, cues: ["Only once your wall handstand is solid.", "Put a folded mat under your head.", "Lower slowly, then press."] },
+    "hspu": { name: "Wall handstand push-up", muscle: "shoulders", also: ["triceps"], from: "hspu-lower", target: "feat", gear: ["wall", "floor"], needs: { "hspu-lower": 5 }, cues: ["Only once your wall handstand is solid.", "Put a folded mat under your head.", "Lower slowly, then press."] },
     "free-hs": { name: "Free handstand", muscle: "shoulders", also: ["core", "forearms"], from: "wall-hs", target: "skill", gear: ["floor"], needs: { "wall-hs": 30, hollow: 30 }, cues: ["Kick up gently; practice stepping out first.", "Balance with your fingertips.", "Look at the floor between your hands."] },
     "lean-push": { name: "Leaning push-up", muscle: "shoulders", also: ["chest", "triceps"], from: "lean-hold", target: "heavy", gear: ["floor"], needs: { "lean-hold": 20, "push-floor": 20 }, cues: ["Hands beside your ribs, fingers turned out.", "Lean your shoulders past your hands.", "Hold the lean the whole way."] },
-    "tuck-planche": { name: "Tuck planche", muscle: "shoulders", also: ["core", "chest"], from: "frog", target: "skill", gear: ["floor"], needs: { "push-floor": 20, "lean-hold": 30, frog: 20, hollow: 45 }, cues: ["Warm up your wrists first.", "Lean forward and round your upper back.", "Knees to chest, feet off the floor."] },
+    "tuck-planche": { name: "Tuck planche", muscle: "shoulders", also: ["core", "chest"], from: "frog", target: "skill", gear: ["floor"], needs: { "push-floor": 20, frog: 20, hollow: 45 }, cues: ["Warm up your wrists first.", "Lean forward and round your upper back.", "Knees to chest, feet off the floor."] },
     "y-raise": { name: "TRX Y raise", muscle: "shoulders", also: ["back"], from: "row-tall", target: "reps", gear: ["trx"], cues: ["Keep your arms straight throughout.", "Open your arms up into a Y.", "Stand more upright to make it easier."] },
     "wall-slide": { name: "Wall slide", muscle: "shoulders", also: ["back"], target: "reps", gear: ["wall"], cues: ["Back and forearms against the wall, elbows bent.", "Slide your arms up as high as you can.", "Keep your ribs down."] },
     "scap-push": { name: "Shoulder-blade push-up", muscle: "shoulders", also: ["chest", "core"], from: "wall-slide", target: "reps", gear: ["floor"], swap: ["wall-slide"], cues: ["Start in a push-up position with straight arms.", "Let your chest sink between your shoulder blades.", "Push the floor away without bending your elbows."] },
-    "pike-raised": { name: "Hands-raised pike push-up", muscle: "shoulders", also: ["triceps"], from: "push-floor", target: "reps", gear: ["step"], swap: ["scap-push"], cues: ["Hands on something sturdy, hips high.", "Lower your head toward your hands.", "Press back up and away."] },
+    "pike-raised": { name: "Incline pike push-up", muscle: "shoulders", also: ["triceps"], from: "push-floor", target: "reps", gear: ["step"], swap: ["scap-push"], cues: ["Hands on something sturdy, hips high.", "Lower your head toward your hands.", "Press back up and away."] },
     "trx-pike-push": { name: "TRX pike push-up", muscle: "shoulders", also: ["triceps", "core"], from: "pike", target: "heavy", gear: ["trx", "floor"], swap: ["pike", "wall-slide"], needs: { pike: 10, "trx-pike": 8 }, cues: ["Toes in the straps, hips lifted high.", "Lower your head toward the floor.", "Keep your hips up the whole time."] },
     "pike-feetup": { name: "Feet-up pike push-up", muscle: "shoulders", also: ["triceps"], from: "pike", target: "heavy", gear: ["step", "floor"], swap: ["pike", "wall-slide"], cues: ["Feet on something sturdy, hips above your shoulders.", "Lower the top of your head toward the floor.", "Press straight up."] },
     "wall-walk": { name: "Wall walk", muscle: "shoulders", also: ["core", "triceps"], from: "pike", target: "feat", gear: ["wall", "floor"], swap: ["pike", "wall-slide"], needs: { "push-floor": 15, pike: 8, plank: 45 }, cues: ["Start in a push-up position with your feet at the wall.", "Walk your feet up as your hands walk in.", "Walk back down; don't drop."] },
@@ -527,7 +544,7 @@ const DATA = {
     "push-narrow": { name: "Close-hands push-up", muscle: "triceps", also: ["chest", "shoulders"], from: "push-close-raised", target: "reps", gear: ["floor"], cues: ["Hands under your chest, close together.", "Elbows brush your ribs.", "Lock out at the top."] },
     "tri-press": { name: "Floor triceps press", muscle: "triceps", also: ["core"], from: "tri-knee", target: "heavy", gear: ["floor"], cues: ["Start in a forearm plank.", "Press your palms down until your arms are straight.", "Do it from your knees to make it easier."] },
     "tri-tall": { name: "TRX triceps extension, standing tall", muscle: "triceps", also: ["core"], from: "push-close", target: "reps", gear: ["trx"], swap: ["push-close"], cues: ["Face away from the anchor and lean in only a little.", "Bend at the elbows, hands toward your forehead.", "Press until your arms are straight."] },
-    "push-close-raised": { name: "Close-hands raised push-up", muscle: "triceps", also: ["chest", "shoulders"], from: "push-close", target: "reps", gear: ["step"], swap: ["push-close"], cues: ["Hands close together on something that can't slide.", "Elbows brush your ribs.", "Lock out at the top."] },
+    "push-close-raised": { name: "Close-grip incline push-up", muscle: "triceps", also: ["chest", "shoulders"], from: "push-close", target: "reps", gear: ["step"], swap: ["push-close"], cues: ["Hands close together on something that can't slide.", "Elbows brush your ribs.", "Lock out at the top."] },
     "tri-low": { name: "TRX triceps extension, leaning far", muscle: "triceps", also: ["core", "shoulders"], from: "triceps", target: "heavy", gear: ["trx"], swap: ["push-close"], cues: ["Step your feet further back toward the anchor.", "Keep your upper arms still.", "Don't let your hips sag."] },
     "tri-one": { name: "One-arm TRX triceps extension", muscle: "triceps", also: ["core"], from: "tri-low", target: "heavy", side: true, gear: ["trx"], swap: ["push-close"], needs: { "tri-low": 10, "side-plank": 30 }, cues: ["Stand tall to start; it's a big jump.", "Keep your elbow pointing forward.", "Don't twist."] },
     "tri-knee": { name: "Floor triceps press from knees", muscle: "triceps", also: ["core"], from: "triceps", target: "reps", gear: ["floor"], swap: ["triceps"], cues: ["Start in a forearm plank on your knees.", "Press your palms down until your arms are straight.", "Lower both elbows together."] },
@@ -535,7 +552,7 @@ const DATA = {
     "dip-bench": { name: "Bench dip", muscle: "triceps", also: ["chest", "shoulders"], from: "push-close-raised", target: "reps", gear: ["step", "floor"], swap: ["push-close"], cues: ["Hands on a sturdy edge behind you.", "Lower only until your elbows reach a right angle.", "Skip this one if it bothers your shoulders."] },
     "dip-support": { name: "Dip support hold", muscle: "triceps", also: ["shoulders", "chest"], from: "dip-bench", target: "skill", gear: ["dips"], swap: ["push-close"], cues: ["Arms locked, shoulders pushed down.", "Keep your body still.", "Step down when your shoulders creep up."] },
     "dip-lower": { name: "Slow dip lowering", muscle: "triceps", also: ["chest", "shoulders"], from: "dip-support", target: "heavy", gear: ["dips"], swap: ["push-close"], cues: ["Start at the top with your arms locked.", "Take about 5 seconds to lower.", "Step back up for each rep."] },
-    "dip": { name: "Parallel-bar dip", muscle: "triceps", also: ["chest", "shoulders"], from: "dip-lower", target: "heavy", gear: ["dips"], swap: ["push-close"], needs: { "dip-support": 30, "dip-lower": 5 }, cues: ["Lower until your upper arms are about level.", "Keep your elbows close.", "Press until your arms are straight."] },
+    "dip": { name: "Parallel-bar dip", muscle: "triceps", also: ["chest", "shoulders"], from: "dip-lower", target: "heavy", gear: ["dips"], swap: ["push-close"], needs: { "dip-lower": 5 }, cues: ["Lower until your upper arms are about level.", "Keep your elbows close.", "Press until your arms are straight."] },
 
     // ---- Back ----
     "row-tall": { name: "TRX row, standing tall", muscle: "back", also: ["biceps"], target: "reps", gear: ["trx"], swap: ["scap-pull", "prone-pull"], cues: ["Lean back slightly with straight arms.", "Pull your elbows past your ribs.", "Keep your body in one straight line."] },
@@ -547,10 +564,10 @@ const DATA = {
     "prone-pull": { name: "Face-down floor pull", muscle: "back", also: ["shoulders"], from: "row-tall", target: "reps", gear: ["floor"], cues: ["Lie face down with your arms overhead.", "Lift your chest slightly and pull your elbows to your ribs.", "Squeeze your shoulder blades, then reach out again."] },
     "face-pull": { name: "TRX face pull", muscle: "back", also: ["shoulders"], from: "row-lean", target: "reps", gear: ["trx"], cues: ["Pull the handles toward your temples.", "Keep your elbows high and wide.", "Squeeze your upper back."] },
     "top-hold": { name: "Chin-over-bar hold", muscle: "back", also: ["biceps", "forearms"], from: "pull-lower", target: "skill", gear: ["bar"], cues: ["Step up so your chin starts over the bar.", "Pull your elbows down and in.", "Lower slowly when you finish."] },
-    "l-pull": { name: "L-sit pull-up", muscle: "back", also: ["core", "biceps", "quads", "shoulders"], from: "pull-up", target: "heavy", gear: ["bar"], needs: { "pull-up": 10, "l-sit": 15, "leg-raise": 10, "scap-pull": 10, "bent-hang": 15 }, cues: ["Lift your legs level before you pull.", "Keep your knees as straight as you can.", "Don't swing."] },
-    "tuck-lever": { name: "Tuck front lever", muscle: "back", also: ["core"], from: "pull-up", target: "skill", gear: ["bar"], needs: { "pull-up": 8, hollow: 30, "scap-pull": 10 }, cues: ["Tuck your knees tight to your chest.", "Lift your hips until your back is level.", "Push down on the bar with straight arms."] },
+    "l-pull": { name: "L-sit pull-up", muscle: "back", also: ["core", "biceps", "quads", "shoulders"], from: "pull-up", target: "heavy", gear: ["bar"], needs: { "pull-up": 10, "l-sit": 15, "leg-raise": 10, "bent-hang": 15 }, cues: ["Lift your legs level before you pull.", "Keep your knees as straight as you can.", "Don't swing."] },
+    "tuck-lever": { name: "Tuck front lever", muscle: "back", also: ["core"], from: "pull-up", target: "skill", gear: ["bar"], needs: { "pull-up": 8, hollow: 30 }, cues: ["Tuck your knees tight to your chest.", "Lift your hips until your back is level.", "Push down on the bar with straight arms."] },
     "front-lever": { name: "Front lever", muscle: "back", also: ["core"], from: "straddle-lever", target: "lever", gear: ["bar"], needs: { "straddle-lever": 8, "leg-raise": 15 }, cues: ["Own the tuck hold first.", "Stretch one leg at a time.", "Keep your body in one straight line."] },
-    "muscle-up": { name: "Muscle-up", muscle: "back", also: ["chest", "triceps"], from: "muscle-lower", target: "feat", gear: ["openbar"], swap: ["pull-high", "row-low"], needs: { "pull-up": 12, "pull-high": 5, "bar-dip": 5, "muscle-lower": 3 }, needsFast: { "pull-up": 5 }, cues: ["Needs a fixed bar with space above it, not a doorway bar.", "Build strong pull-ups and dips first.", "Pull high, then lean over and press."] },
+    "muscle-up": { name: "Muscle-up", muscle: "back", also: ["chest", "triceps"], from: "muscle-lower", target: "feat", gear: ["openbar"], swap: ["pull-high", "row-low"], needs: { "bar-dip": 5, "muscle-lower": 3 }, needsFast: { "pull-up": 5 }, cues: ["Needs a fixed bar with space above it, not a doorway bar.", "Build strong pull-ups and dips first.", "Pull high, then lean over and press."] },
     "superman": { name: "Superman hold", muscle: "back", also: ["hams", "shoulders"], from: "prone-pull", target: "hold", gear: ["floor"], swap: ["row-tall"], cues: ["Lie face down with your arms ahead of you.", "Lift your chest, arms and legs a little.", "Look at the floor."] },
     "back-bridge": { name: "Back bridge", muscle: "back", also: ["shoulders", "hams"], from: "superman", target: "skill", gear: ["floor"], swap: ["row-tall"], needs: { "glute-bridge": 30, "wall-slide": 15 }, cues: ["Hands by your ears, feet flat.", "Push your hips up and straighten your arms.", "Spread the bend out; don't force your lower back."] },
     "arch-hang": { name: "Arch hang", muscle: "back", also: ["forearms"], from: "scap-pull", target: "skill", gear: ["bar"], swap: ["row-tall"], cues: ["Hang, then pull your shoulder blades down and back.", "Lift your chest toward the bar.", "Keep your arms straight."] },
@@ -563,13 +580,13 @@ const DATA = {
     "pull-wide": { name: "Wide pull-up", muscle: "back", also: ["biceps", "forearms"], from: "pull-up", target: "heavy", gear: ["bar"], swap: ["row-low"], cues: ["Hands wider than your shoulders.", "Pull your elbows down toward your ribs.", "Skip this one if it bothers your shoulders."] },
     "pull-commando": { name: "Side-on pull-up", muscle: "back", also: ["biceps", "core", "forearms"], from: "pull-up", target: "heavy", side: true, gear: ["bar"], swap: ["row-low"], cues: ["Stand side-on to the bar, one hand in front of the other.", "Pull one shoulder up to the bar.", "Swap sides each rep."] },
     "pull-high": { name: "Chest-to-bar pull-up", muscle: "back", also: ["biceps", "forearms"], from: "pull-up", target: "feat", gear: ["bar"], swap: ["row-low"], needs: { "pull-up": 8 }, needsFast: { "pull-up": 3 }, cues: ["Pull hard until your upper chest reaches the bar.", "Lead with your chest, not your chin.", "Don't swing."] },
-    "pull-archer": { name: "Archer pull-up", muscle: "back", also: ["biceps", "core", "forearms"], from: "pull-wide", target: "feat", side: true, gear: ["bar"], swap: ["row-low"], needs: { "pull-wide": 8, "pull-up": 12 }, cues: ["Use a very wide grip.", "Pull toward one hand and keep the other arm straight.", "Lower under control."] },
-    "pull-typewriter": { name: "Typewriter pull-up", muscle: "back", also: ["biceps", "core", "forearms"], from: "pull-archer", target: "feat", gear: ["bar"], swap: ["row-low"], needs: { "pull-archer": 5, "pull-up": 15 }, cues: ["Pull up to one hand.", "Stay high and slide across to the other hand.", "One full trip across is one rep."] },
+    "pull-archer": { name: "Archer pull-up", muscle: "back", also: ["biceps", "core", "forearms"], from: "pull-wide", target: "feat", side: true, gear: ["bar"], swap: ["row-low"], needs: { "pull-wide": 8 }, cues: ["Use a very wide grip.", "Pull toward one hand and keep the other arm straight.", "Lower under control."] },
+    "pull-typewriter": { name: "Typewriter pull-up", muscle: "back", also: ["biceps", "core", "forearms"], from: "pull-archer", target: "feat", gear: ["bar"], swap: ["row-low"], needs: { "pull-archer": 5 }, cues: ["Pull up to one hand.", "Stay high and slide across to the other hand.", "One full trip across is one rep."] },
     "muscle-lower": { name: "Muscle-up lowering", muscle: "back", also: ["chest", "triceps"], from: "pull-high", target: "feat", gear: ["openbar"], swap: ["pull-high"], needs: { "pull-high": 3, "bar-dip": 5 }, cues: ["Start above the bar with straight arms.", "Lower through the dip, then roll slowly under the bar.", "Finish in a full hang."] },
     "adv-lever": { name: "Open tuck front lever", muscle: "back", also: ["core"], from: "tuck-lever", target: "lever", gear: ["bar"], swap: ["row-low"], needs: { "tuck-lever": 15, hollow: 45 }, cues: ["Start from a solid tuck.", "Move your knees away until your hips are at a right angle.", "Keep your back flat and arms straight."] },
     "one-leg-lever": { name: "One-leg front lever", muscle: "back", also: ["core"], from: "adv-lever", target: "lever", side: true, gear: ["bar"], swap: ["row-low"], needs: { "adv-lever": 10, "leg-raise": 10 }, cues: ["Hold an open tuck, then straighten one leg.", "Keep your hips level.", "Swap legs next set."] },
-    "straddle-lever": { name: "Straddle front lever", muscle: "back", also: ["core"], from: "one-leg-lever", target: "lever", gear: ["bar"], swap: ["row-low"], needs: { "one-leg-lever": 10, "pull-up": 12 }, cues: ["Straighten both legs out wide.", "Push down on the bar with straight arms.", "Bring your legs closer as you get stronger."] },
-    "lever-row": { name: "Tuck front lever row", muscle: "back", also: ["core", "biceps"], from: "tuck-lever", target: "heavy", gear: ["bar"], swap: ["row-low"], needs: { "tuck-lever": 15, "row-low": 15, "pull-up": 8 }, cues: ["Hold a tuck lever.", "Pull your hips toward the bar and keep your back level.", "Lower to straight arms."] },
+    "straddle-lever": { name: "Straddle front lever", muscle: "back", also: ["core"], from: "one-leg-lever", target: "lever", gear: ["bar"], swap: ["row-low"], needs: { "one-leg-lever": 10 }, cues: ["Straighten both legs out wide.", "Push down on the bar with straight arms.", "Bring your legs closer as you get stronger."] },
+    "lever-row": { name: "Tuck front lever row", muscle: "back", also: ["core", "biceps"], from: "tuck-lever", target: "heavy", gear: ["bar"], swap: ["row-low"], needs: { "tuck-lever": 15 }, cues: ["Hold a tuck lever.", "Pull your hips toward the bar and keep your back level.", "Lower to straight arms."] },
     "german-hang": { name: "German hang", muscle: "back", also: ["shoulders", "forearms"], from: "skin-cat-tuck", target: "skill", gear: ["bar"], swap: ["row-tall"], needs: { "skin-cat-tuck": 3, "dead-hang": 30 }, cues: ["Only go as far as your shoulders allow.", "Keep your feet close to the floor so you can step out.", "Ease in and out slowly."] },
     "skin-cat-tuck": { name: "Tucked skin the cat", muscle: "back", also: ["shoulders", "core"], from: "arch-hang", target: "feat", gear: ["bar"], swap: ["row-tall"], needs: { "pull-up": 5, "knee-raise": 10, "dead-hang": 30 }, cues: ["Tuck your knees and roll back between your arms.", "Stop where your shoulders feel comfortable.", "Reverse the same way, slowly."] },
     "back-tuck": { name: "Tuck back lever", muscle: "back", also: ["shoulders", "core", "biceps"], from: "german-hang", target: "skill", gear: ["bar"], swap: ["row-tall"], needs: { "german-hang": 30, "pull-up": 5 }, cues: ["Go in from a tucked skin the cat.", "Face the floor with your back level.", "Keep your elbows locked."] },
@@ -590,9 +607,9 @@ const DATA = {
     "chin-lower": { name: "Slow chin-up lowering", muscle: "biceps", also: ["back", "forearms"], from: "curl-lean", target: "heavy", gear: ["bar"], swap: ["curl-lean"], cues: ["Step up so your chin starts over the bar, palms facing you.", "Take about 5 seconds to lower.", "Step back up for each rep."] },
     "chin-close": { name: "Close-grip chin-up", muscle: "biceps", also: ["back", "forearms"], from: "chin-up", target: "heavy", gear: ["bar"], swap: ["curl-lean"], cues: ["Palms facing you, hands almost touching.", "Pull your chest toward your hands.", "Lower all the way."] },
     "chin-slow": { name: "Slow chin-up", muscle: "biceps", also: ["back", "forearms"], from: "chin-up", target: "feat", gear: ["bar"], swap: ["curl-lean"], cues: ["Pull up for 2 seconds.", "Lower for 5 seconds.", "Stay in control all the way down."] },
-    "chin-archer": { name: "Archer chin-up", muscle: "biceps", also: ["back", "forearms"], from: "chin-close", target: "feat", side: true, gear: ["bar"], swap: ["curl-lean"], needs: { "chin-up": 12, "chin-close": 8 }, cues: ["Hands wide, palms facing you.", "Pull toward one hand and let the other arm straighten.", "Swap sides."] },
-    "chin-one-lower": { name: "One-arm chin-up lowering", muscle: "biceps", also: ["back", "forearms", "core"], from: "chin-archer", target: "feat", side: true, gear: ["bar"], swap: ["curl-lean"], needs: { "chin-archer": 5, "chin-up": 15, "one-arm-hang": 20 }, cues: ["Get to the top with two hands, then let go with one.", "Lower as slowly as you can.", "Stop if your elbow aches."] },
-    "chin-one": { name: "One-arm chin-up", muscle: "biceps", also: ["back", "forearms", "core"], from: "chin-one-lower", target: "feat", side: true, gear: ["bar"], swap: ["curl-lean"], needs: { "chin-one-lower": 3, "one-arm-hang": 35, "chin-up": 15 }, cues: ["Start from an active hang, not a loose one.", "Pull your elbow toward your hip.", "Give your elbows plenty of rest days."] },
+    "chin-archer": { name: "Archer chin-up", muscle: "biceps", also: ["back", "forearms"], from: "chin-close", target: "feat", side: true, gear: ["bar"], swap: ["curl-lean"], needs: { "chin-close": 8 }, cues: ["Hands wide, palms facing you.", "Pull toward one hand and let the other arm straighten.", "Swap sides."] },
+    "chin-one-lower": { name: "One-arm chin-up lowering", muscle: "biceps", also: ["back", "forearms", "core"], from: "chin-archer", target: "feat", side: true, gear: ["bar"], swap: ["curl-lean"], needs: { "chin-archer": 5, "one-arm-hang": 20 }, cues: ["Get to the top with two hands, then let go with one.", "Lower as slowly as you can.", "Stop if your elbow aches."] },
+    "chin-one": { name: "One-arm chin-up", muscle: "biceps", also: ["back", "forearms", "core"], from: "chin-one-lower", target: "feat", side: true, gear: ["bar"], swap: ["curl-lean"], needs: { "chin-one-lower": 3, "one-arm-hang": 35 }, cues: ["Start from an active hang, not a loose one.", "Pull your elbow toward your hip.", "Give your elbows plenty of rest days."] },
 
     // ---- Forearms & Grip ----
     "dead-hang": { name: "Longer dead hang", muscle: "forearms", also: ["back"], from: "hang-assist", target: "grip", gear: ["bar"], cues: ["Wrap your thumbs around the bar.", "Keep your shoulders lightly engaged.", "Step down when your grip goes; don't drop."] },
@@ -626,7 +643,7 @@ const DATA = {
     "fallout": { name: "TRX fallout", muscle: "core", also: ["shoulders", "back"], from: "plank-long", target: "reps", gear: ["trx"], cues: ["Face away from the anchor, arms straight.", "Lean out as your arms go overhead.", "Pull back with your abs, not your arms."] },
     "trx-tuck": { name: "TRX knee tuck", muscle: "core", also: ["shoulders"], from: "trx-plank", target: "reps", gear: ["trx", "floor"], cues: ["Toes in the straps, hands on the floor.", "Pull your knees to your chest.", "Return slowly to a straight body."] },
     "trx-pike": { name: "TRX pike", muscle: "core", also: ["shoulders"], from: "trx-tuck", target: "heavy", gear: ["trx", "floor"], needs: { "trx-tuck": 12 }, cues: ["Keep your legs straight.", "Lift your hips toward the ceiling.", "Lower with control."] },
-    "l-sit": { name: "Floor L-sit", muscle: "core", also: ["triceps", "quads"], from: "l-one", target: "skill", gear: ["floor"], needs: { "l-one": 5, "l-tuck": 20 }, cues: ["Hands flat beside your hips.", "Push down and lift off the floor.", "Start with your knees bent if you need to."] },
+    "l-sit": { name: "Floor L-sit", muscle: "core", also: ["triceps", "quads"], from: "l-one", target: "skill", gear: ["floor"], needs: { "l-one": 5 }, cues: ["Hands flat beside your hips.", "Push down and lift off the floor.", "Start with your knees bent if you need to."] },
     "toes-bar": { name: "Toes to bar", muscle: "core", also: ["forearms", "back"], from: "leg-raise", target: "heavy", gear: ["bar"], needs: { "leg-raise": 10, "dead-hang": 30 }, cues: ["Start from a still hang.", "Lift your feet all the way to the bar.", "Lower slowly so you don't swing."] },
     "plank-knee": { name: "Knee plank", muscle: "core", also: ["shoulders"], from: "dead-bug", target: "hold", gear: ["floor"], cues: ["Elbows under your shoulders, knees down.", "Squeeze your glutes.", "Make one line from head to knees."] },
     "bird-dog": { name: "Bird dog", muscle: "core", also: ["back", "hams"], from: "dead-bug", target: "reps", side: true, gear: ["floor"], cues: ["Start on hands and knees.", "Reach the opposite arm and leg long.", "Keep your hips level."] },
@@ -650,9 +667,9 @@ const DATA = {
     "l-tuck": { name: "Tuck L-sit", muscle: "core", also: ["triceps", "shoulders"], from: "knee-raise", target: "skill", gear: ["floor"], swap: ["knee-raise"], cues: ["Hands beside your hips, arms locked.", "Push down and lift with your knees tucked.", "Keep your shoulders away from your ears."] },
     "l-one": { name: "One-leg L-sit", muscle: "core", also: ["triceps", "quads"], from: "l-tuck", target: "skill", side: true, gear: ["floor"], swap: ["knee-raise"], needs: { "l-tuck": 15 }, cues: ["From a tuck, straighten one leg.", "Keep both feet off the floor.", "Swap legs each set."] },
     "l-straddle": { name: "Straddle L-sit", muscle: "core", also: ["triceps", "quads"], from: "l-sit", target: "lever", gear: ["floor"], swap: ["knee-raise"], needs: { "l-sit": 20 }, cues: ["Hands close in front of you, legs wide.", "Lean forward slightly and press.", "Keep both legs straight."] },
-    "v-sit": { name: "V-sit", muscle: "core", also: ["triceps", "quads"], from: "l-straddle", target: "lever", gear: ["floor"], swap: ["knee-raise"], needs: { "l-straddle": 15, "l-sit": 30, "v-up": 15 }, cues: ["Own a 30-second L-sit first.", "Lean back and lift your legs higher.", "Push your hips forward past your hands."] },
-    "dragon-tuck": { name: "Tucked dragon flag", muscle: "core", also: ["back"], from: "v-up", target: "feat", gear: ["anchor", "floor"], swap: ["v-up"], needs: { "leg-lift": 15, hollow: 45 }, cues: ["Lie down and grip something solid behind your head.", "Lift your hips with your knees tucked.", "Lower slowly, on your upper back, not your neck."] },
-    "dragon-flag": { name: "Dragon flag", muscle: "core", also: ["back"], from: "dragon-tuck", target: "feat", gear: ["anchor", "floor"], swap: ["v-up"], needs: { "dragon-tuck": 8, hollow: 60 }, cues: ["Own the tucked version first.", "Keep one line from shoulders to toes.", "Lower slowly and stop before your back arches."] },
+    "v-sit": { name: "V-sit", muscle: "core", also: ["triceps", "quads"], from: "l-straddle", target: "lever", gear: ["floor"], swap: ["knee-raise"], needs: { "l-straddle": 15, "v-up": 15 }, cues: ["Own a 30-second L-sit first.", "Lean back and lift your legs higher.", "Push your hips forward past your hands."] },
+    "dragon-tuck": { name: "Tucked dragon flag", muscle: "core", also: ["back"], from: "v-up", target: "feat", gear: ["anchor", "floor"], swap: ["v-up"], needs: { hollow: 45 }, cues: ["Lie down and grip something solid behind your head.", "Lift your hips with your knees tucked.", "Lower slowly, on your upper back, not your neck."] },
+    "dragon-flag": { name: "Dragon flag", muscle: "core", also: ["back"], from: "dragon-tuck", target: "feat", gear: ["anchor", "floor"], swap: ["v-up"], needs: { "dragon-tuck": 8 }, cues: ["Own the tucked version first.", "Keep one line from shoulders to toes.", "Lower slowly and stop before your back arches."] },
     "flag-tuck": { name: "Tuck human flag", muscle: "core", also: ["shoulders", "back"], from: "side-star", target: "lever", side: true, gear: ["pole"], swap: ["side-star"], needs: { "pull-up": 10, "dead-hang": 60, "side-plank": 45, "knee-raise": 10 }, cues: ["Use a solid upright pole.", "Top hand pulls, bottom hand pushes.", "Tuck your knees and lift your hips."] },
     "human-flag": { name: "Human flag", muscle: "core", also: ["shoulders", "back"], from: "flag-tuck", target: "lever", side: true, gear: ["pole"], swap: ["side-star"], needs: { "flag-tuck": 10, "pull-up": 15, pike: 15 }, cues: ["Lock your bottom arm.", "Straighten your legs wide first, then together.", "Come down with control."] },
 
@@ -667,7 +684,7 @@ const DATA = {
     "jump-squat": { name: "Jump squat", muscle: "quads", also: ["hams", "calves"], from: "squat-body", target: "reps", gear: [], needs: { "squat-body": 20 }, needsFast: { "squat-body": 5 }, cues: ["Dip, then jump straight up.", "Land softly and quietly.", "Stop when your landings get heavy."] },
     "step-up": { name: "Step-up", muscle: "quads", also: ["hams"], from: "split-squat", target: "reps", side: true, gear: ["step"], swap: ["split-squat"], cues: ["Use a step that can't slide or tip.", "Put your whole foot on it.", "Stand tall, then step down slowly."] },
     "one-wall-sit": { name: "One-leg wall sit", muscle: "quads", also: ["hams"], from: "wall-sit", target: "skill", side: true, gear: ["wall"], needs: { "wall-sit": 60 }, cues: ["Start in a normal wall sit.", "Straighten one leg in front of you.", "Keep your hips level."] },
-    "pistol": { name: "Pistol squat", muscle: "quads", also: ["hams", "core"], from: "one-leg-box", target: "feat", side: true, gear: [], needs: { "one-leg": 12, "split-squat": 15, "l-tuck": 15 }, cues: ["Own the TRX version first.", "Reach your arms forward for balance.", "Keep your heel down."] },
+    "pistol": { name: "Pistol squat", muscle: "quads", also: ["hams", "core"], from: "one-leg-box", target: "feat", side: true, gear: [], needs: { "one-leg": 12, "l-tuck": 15 }, cues: ["Own the TRX version first.", "Reach your arms forward for balance.", "Keep your heel down."] },
     "squat-box": { name: "Squat to a box", muscle: "quads", also: ["hams"], from: "wall-sit", target: "volume", gear: ["step"], swap: ["wall-sit"], cues: ["Use a sturdy seat about knee height.", "Sit back until you touch it lightly.", "Stand up without rocking."] },
     "squat-slow": { name: "Slow squat", muscle: "quads", also: ["hams"], from: "squat-body", target: "reps", gear: [], cues: ["Take 4 seconds down.", "Pause for 1 second at the bottom.", "Drive up through your whole foot."] },
     "squat-side": { name: "Side-to-side squat", muscle: "quads", also: ["hams"], from: "squat-body", target: "reps", side: true, gear: [], cues: ["Take a wide stance.", "Sink over one leg and keep the other straight.", "Keep your heel down."] },
@@ -692,7 +709,7 @@ const DATA = {
     "ham-walk": { name: "Hamstring walkout", muscle: "hams", also: ["core"], from: "bridge-march", target: "reps", gear: ["floor"], swap: ["hinge-two"], cues: ["Start at the top of a glute bridge.", "Walk your heels out in small steps, then back in.", "Keep your hips up the whole time."] },
     "ham-slide": { name: "Sliding leg curl", muscle: "hams", also: ["core"], from: "ham-walk", target: "heavy", gear: ["floor"], swap: ["hinge-two"], cues: ["Heels on a towel on a smooth floor.", "Lift your hips and slide your heels out slowly.", "Pull them back in, or drop your hips and reset."] },
     "ham-one": { name: "One-leg TRX hamstring curl", muscle: "hams", also: ["core"], from: "ham-curl", target: "heavy", side: true, gear: ["trx", "floor"], swap: ["glute-bridge", "hinge-two"], cues: ["One heel in the straps, other leg held up.", "Keep your hips high and level.", "Return slowly."] },
-    "nordic-lower": { name: "Nordic lowering", muscle: "hams", also: ["core"], from: "ham-curl", target: "feat", gear: ["anchor", "floor"], swap: ["ham-curl", "hinge-two"], needs: { "ham-slide": 8, "glute-bridge": 30 }, cues: ["Kneel on something soft with your heels held down.", "Lower as slowly as you can, hips straight.", "Catch yourself with your hands and push back up."] },
+    "nordic-lower": { name: "Nordic lowering", muscle: "hams", also: ["core"], from: "ham-curl", target: "feat", gear: ["anchor", "floor"], swap: ["ham-curl", "hinge-two"], needs: { "ham-slide": 8 }, cues: ["Kneel on something soft with your heels held down.", "Lower as slowly as you can, hips straight.", "Catch yourself with your hands and push back up."] },
     "nordic": { name: "Nordic curl", muscle: "hams", also: ["core"], from: "nordic-lower", target: "feat", gear: ["anchor", "floor"], swap: ["ham-curl", "hinge-two"], needs: { "nordic-lower": 5, plank: 60 }, cues: ["Own slow lowering all the way down first.", "Pull with your hamstrings to come back up.", "Don't bend at the hips."] },
 
     // ---- Calves & Shins ----
@@ -1134,7 +1151,7 @@ const MIGRATE = {
 };
 let canSave = true, lastRaw = null; // lastRaw: the save as this page last saw it
 const obj = x => x && typeof x === "object" && !Array.isArray(x) ? x : {};
-function fresh() { return { v: VERSION, since: new Date().toISOString(), opens: 0, gear: {}, branches: {}, bests: {}, rest: 60, hurt: {}, day: null, sessions: [], weights: [], load: {}, fights: [], backup: "", badges: {}, goal: null, goals: [], short: false, fast: {}, skipMax: "", skipEasy: "", seenMax: "" }; }
+function fresh() { return { v: VERSION, since: new Date().toISOString(), opens: 0, gear: {}, branches: {}, bests: {}, rest: 60, hurt: {}, day: null, sessions: [], weights: [], load: {}, fights: [], backup: "", badges: {}, medals: {}, goal: null, goals: [], short: false, fast: {}, skipMax: "", skipEasy: "", seenMax: "" }; }
 const goodWeight = n => typeof n === "number" && n >= 50 && n <= 700;
 const tidyGoal = g => { g = obj(g); return DATA.moves[g.id] && [1, 3, 5].includes(g.sets) && Number.isInteger(g.n) && g.n > 0 && g.n < 1000 && !isNaN(Date.parse(g.start)) && !isNaN(Date.parse(g.end)) ? { id: g.id, sets: g.sets, n: g.n, from: Number.isInteger(g.from) && g.from >= 0 ? g.from : 0, start: g.start, end: g.end, done: isNaN(Date.parse(g.done)) ? "" : g.done } : null; };
 const flags = x => ({ ...(Number.isInteger(x.aim) && x.aim > 0 ? { aim: x.aim } : {}), ...(x.lite === true ? { lite: true } : {}), ...(x.vary === true ? { vary: true } : {}), ...(x.goal === true ? { goal: true } : {}), ...(DATA.pace[x.pace] ? { pace: x.pace } : {}), ...(x.test === true ? { test: true } : {}), ...(x.band === true ? { band: true } : {}), ...(x.climb === true ? { climb: true } : {}), ...(DATA.max.tempo[x.tempo] ? { tempo: x.tempo } : {}), ...(x.warmed === true ? { warmed: true } : {}), ...(Array.isArray(x.warm) && x.warm.length ? { warm: x.warm.filter(w => DATA.moves[obj(w).id] && Number.isInteger(w.n) && w.n > 0 && w.n < 1000).slice(0, 9).map(w => ({ id: w.id, n: w.n })) } : {}), ...(x.drop === true ? { drop: true } : {}), ...(Number.isInteger(x.next) && x.next > 0 && x.next < 1000 ? { next: x.next } : {}), ...(DATA.moves[x.with] && Array.isArray(x.plus) ? { with: x.with, plus: Array.from(x.plus, n => Number.isInteger(n) && n > 0 && n < 1000 ? n : 0).slice(0, 9) } : {}), ...(x.easy === true ? { easy: true } : {}), ...(x.paced === true ? { paced: true } : {}), ...(x.quick === true ? { quick: true } : {}), ...(Number.isInteger(x.rest) && x.rest >= 15 && x.rest <= 300 ? { rest: x.rest } : {}) });
@@ -1168,6 +1185,8 @@ function tidy(s) { // fill in anything missing, so new moves or gear never break
   out.fast = {}; for (const id in obj(s.fast)) if (DATA.moves[id] && num(s.fast[id])) out.fast[id] = s.fast[id];
   out.goal = tidyGoal(s.goal); out.goals = (Array.isArray(s.goals) ? s.goals : []).map(tidyGoal).filter(Boolean); out.short = s.short === true;
   out.badges = {}; for (const id in obj(s.badges)) if (DATA.badges[id] && when(s.badges[id])) out.badges[id] = s.badges[id];
+  out.medals = {}; for (const id in obj(s.medals)) if (DATA.medals[id] && Array.isArray(s.medals[id])) out.medals[id] = s.medals[id].filter(when).slice(0, 5);
+  for (const id in DATA.oldBadges) if (when(obj(s.badges)[id])) { const [to, n] = DATA.oldBadges[id], m = out.medals[to] = out.medals[to] || []; while (m.length < n) m.push(s.badges[id]); }
   for (const k of ["skipMax", "skipEasy", "seenMax"]) out[k] = when(s[k]) ? s[k] : "";
   out.backup = when(s.backup) ? s.backup : "";
   const d = obj(s.day), items = tidyItems(d.items);
@@ -1380,32 +1399,64 @@ const perWeek = () => { const w = {}; for (const s of state.sessions) w[weekOf(s
 const anyRank = r => Object.keys(state.bests).some(id => rankOf(id) >= r);
 const BADGE_RULES = {
   "first-push": () => bestSet("push-floor") >= 1,
-  "first-day": () => state.sessions.length >= 1,
-  "ten-days": () => state.sessions.length >= 10,
-  "thirty-days": () => state.sessions.length >= 30,
-  "month": () => { const w = perWeek(); return Object.keys(w).some(k => [0, 1, 2, 3].every(i => w[+k + i] >= 2)); },
-  "full-body": () => state.sessions.some(s => Object.keys(DATA.branches).every(b => s.items.some(x => x.track === b)) && s.items.every(x => x.id && x.sets.length >= x.left)),
   "first-pull": () => bestSet("pull-up") >= 1,
   "first-chin": () => bestSet("chin-up") >= 1,
-  "silver": () => anyRank(4),
-  "gold": () => anyRank(7),
-  "all-round": () => Object.keys(DATA.muscles).every(m => Object.keys(state.bests).some(id => DATA.moves[id].muscle === m && rankOf(id))),
-  "rare": () => Object.keys(state.bests).some(id => rankOf(id) && RARITY[id][rankOf(id) - 1] <= 5),
-  "goal": () => !!(state.goal && state.goal.done) || state.goals.some(g => g.done),
-  "fighter": () => state.fights.length > 0,
-  "both": () => { const w = perWeek(); return state.fights.some(f => w[weekOf(f)]); }
+  "first-dip": () => bestSet("dip") >= 1,
+  "first-hand": () => bestSet("wall-hs") >= 10,
+  "first-legs": () => bestSet("pistol") >= 1,
+  "first-over": () => bestSet("muscle-up") >= 1,
+  "rare": () => Object.keys(state.bests).some(id => rankOf(id) && RARITY[id][rankOf(id) - 1] <= 5)
 };
+function runOf(full) { // { best, now }: weeks in a row with "full" workouts. 2 keeps a run going, fewer ends it. This week can't end it yet
+  const w = perWeek(), ks = Object.keys(w).map(Number), end = weekOf(Date.now()); let now = 0, best = 0;
+  if (ks.length) for (let k = Math.min(...ks); k <= Math.max(end, ...ks); k++) { const n = w[k] || 0; if (n >= full) now++; else if (n < 2 && k !== end) now = 0; best = Math.max(best, now); }
+  return { best, now };
+}
+const monthOf = iso => { const d = new Date(iso); return d.getFullYear() * 12 + d.getMonth(); };
+const MONTHLY = { // how far each month got: { month: number }
+  "m-work": () => { const o = {}; for (const s of state.sessions) o[monthOf(s.start)] = (o[monthOf(s.start)] || 0) + 1; return o; },
+  "m-best": () => { const o = {}, top = {}; for (const s of state.sessions) for (const x of s.items) if (x.sets.length && !kindOf(x)) { const n = Math.max(...x.sets); if (top[x.id] && n > top[x.id]) o[monthOf(s.start)] = (o[monthOf(s.start)] || 0) + 1; top[x.id] = Math.max(top[x.id] || 0, n); } return o; },
+  "m-mix": () => { const o = {}; for (const s of state.sessions) for (const x of s.items) if (x.sets.length) (o[monthOf(s.start)] = o[monthOf(s.start)] || new Set()).add(x.id); for (const k in o) o[k] = o[k].size; return o; }
+};
+const tierOf = r => Math.ceil(r / 3), setsWhere = f => state.sessions.reduce((n, s) => n + s.items.filter(f).reduce((a, x) => a + x.sets.length, 0), 0);
+const COUNTS = {
+  workouts: () => state.sessions.length,
+  streak: () => runOf(3).best,
+  month: () => runOf(2).best,
+  "full-body": () => state.sessions.filter(s => Object.keys(DATA.branches).every(b => s.items.some(x => x.track === b)) && s.items.some(x => x.sets.length) && s.items.every(x => x.hurt || x.id && x.sets.length >= x.left)).length,
+  high: () => Math.max(0, ...Object.keys(state.bests).map(id => tierOf(rankOf(id)))),
+  "all-round": () => Math.min(...Object.keys(DATA.muscles).map(m => Math.max(0, ...Object.keys(state.bests).filter(id => DATA.moves[id].muscle === m).map(id => tierOf(rankOf(id)))))),
+  moves: () => Object.keys(state.bests).filter(id => rankOf(id)).length,
+  goal: () => state.goals.filter(g => g.done).length + (state.goal && state.goal.done ? 1 : 0),
+  maxes: () => { let n = 0, seen = new Set(); for (const s of state.sessions) if (s.max) { if (s.max === 1 || seen.has(s.max)) seen = new Set(); seen.add(s.max); if (seen.size === 3) { n++; seen = new Set(); } } return n; },
+  paced: () => setsWhere(x => x.paced),
+  quick: () => setsWhere(x => x.pace === "fast"),
+  fighter: () => state.fights.length,
+  both: () => { const w = perWeek(); return new Set(state.fights.map(weekOf).filter(k => w[k])).size; }
+};
+const countFor = id => DATA.medals[id].monthly ? Object.values(MONTHLY[id]()).filter(n => n >= DATA.medals[id].need).length : COUNTS[id]();
+const tierNow = id => (state.medals[id] || []).length;
 let toastOff = 0;
 function earn() { // runs before every save
-  const won = Object.keys(DATA.badges).filter(id => !state.badges[id] && BADGE_RULES[id]());
-  if (!won.length) return;
-  for (const id of won) state.badges[id] = new Date().toISOString();
-  const t = $("toast"); t.innerHTML = `${medal(won[0], true)}<span><span class="soft">${won.length > 1 ? `${won.length} badges earned` : "Badge earned"}</span><b>${won.map(id => DATA.badges[id].name).join(", ")}</b></span>`;
+  const now = new Date().toISOString(), won = Object.keys(DATA.badges).filter(id => !state.badges[id] && BADGE_RULES[id]());
+  for (const id of won) state.badges[id] = now;
+  const up = Object.keys(DATA.medals).filter(id => { const c = countFor(id), t = DATA.medals[id].tiers.filter(n => c >= n).length; if (t <= tierNow(id)) return false; const m = state.medals[id] = state.medals[id] || []; while (m.length < t) m.push(now); return true; });
+  const all = [...won, ...up]; if (!all.length) return;
+  const label = id => won.includes(id) ? DATA.badges[id].name : `${DATA.medals[id].name}: ${DATA.tiers[tierNow(id) - 1].name}`, more = all.length > 2 ? ` and ${all.length - 2} more` : "";
+  const t = $("toast"); t.innerHTML = `${medal(all[0], true)}<span><span class="soft">${all.length > 1 ? `${all.length} badges earned` : "Badge earned"}</span><b>${all.slice(0, 2).map(label).join(", ")}${more}</b></span>`;
   setTimeout(() => { try { t.hidePopover(); } catch {} try { t.showPopover(); } catch {} }); // on top of any open panel
   clearTimeout(toastOff); toastOff = setTimeout(() => { try { t.hidePopover(); } catch {} }, 6000);
 }
+function medalRow(id) { // one ranked badge: its rank, and what the next one takes
+  const b = DATA.medals[id], t = tierNow(id), c = countFor(id), next = DATA.tiers[t], goal = b.tiers[t], many = n => `${n} ${n === 1 ? b.one : b.many}`;
+  const run = id === "streak" ? runOf(3).now : id === "month" ? runOf(2).now : null, month = b.monthly ? Math.min(b.need, MONTHLY[id]()[monthOf(Date.now())] || 0) : 0;
+  const shownAt = run === null ? c : run, pct = b.monthly ? month / b.need : b.rank ? t / 5 : goal ? Math.min(1, shownAt / goal) : 1;
+  const line = b.monthly ? `${month >= b.need ? "Won this month" : `This month: ${month} of ${b.need} ${b.unit}`}. ${c ? `${many(c)} won. ` : ""}${goal ? `${next.name} at ${many(goal)}.` : ""}`
+    : b.rank ? (next ? `Next: ${next.name} ${b.rank}.` : "Top rank.") : `${run === null ? many(c) : `Now: ${run}. Best: ${c}`}. ${goal ? `${next.name} at ${many(goal)}.` : "Top rank."}`;
+  return `<li class="${t ? "" : "todo"}" style="--c:${t ? DATA.tiers[t - 1].color : "#4a5a51"}">${medal(id, !!t)}<div><b>${b.name}</b><span class="tier">${t ? DATA.tiers[t - 1].name : "Not earned yet"}</span><div class="bar" role="img" aria-label="${Math.round(pct * 100)} percent"><i style="width:${Math.round(pct * 100)}%"></i></div><span>${line}</span><span class="soft">${b.how}.</span></div></li>`;
+}
 function medal(id, got) {
-  const m = DATA.badges[id].move, c = got ? DATA.muscles[DATA.moves[m].muscle].color : "#4a5a51", t = FIGURES[m].slow ? .3 : .85;
+  const ranked = DATA.medals[id], m = (ranked || DATA.badges[id]).move, c = got ? ranked ? DATA.tiers[tierNow(id) - 1].color : DATA.muscles[DATA.moves[m].muscle].color : "#4a5a51", t = FIGURES[m].slow ? .3 : .85;
   thick = 1.3; const fig = drawFigure(m, t); thick = 1;
   return svg("medal", `<path d="M18 38L12 62L22 57L28 64L30 44M42 38L48 62L38 57L32 64L30 44" fill="${c}" opacity=".55"/><circle cx="30" cy="27" r="25" fill="${c}"/><circle cx="30" cy="27" r="20" fill="#101a16"/><g opacity="${got ? 1 : .35}"><svg x="15" y="12" width="30" height="30" viewBox="${closeUp(m, t)}">${fig}</svg></g>`, "0 0 60 66");
 }
@@ -1417,7 +1468,7 @@ function drawHistory() {
   $("workout").innerHTML = switcher() + `<h1>History</h1><p>${S.length ? `${S.length} ${S.length === 1 ? "workout" : "workouts"} so far, ${wk} this week.` : "Finish a workout and it shows up here."}</p>` +
     S.map((x, i) => [x, i]).reverse().slice(0, shown).map(([x, i]) => `<details class="past"><summary><b>${shortDay(x.start)}</b><span class="soft">${x.items.reduce((n, it) => n + it.sets.length, 0)} sets, about ${mins(x)} min${x.items.some(it => it.lite) ? ", lighter after Muay Thai" : ""}${x.max ? `, max day ${x.max}` : x.easy ? ", easy week" : ""}</span></summary>${summary(x)}${loadOf(x) ? `<p>About ${lbs(loadOf(x))} moved in push-ups, pull-ups and dips. <span class="soft">That's an estimate.</span></p>` : ""}<button class="text" data-drop="${i}">Delete this workout</button></details>`).join("") +
     (S.length > shown ? `<button class="big quiet" data-hist="more">Show older workouts</button>` : "") +
-    `<h2 class="track">Badges</h2><p class="soft">${n} of ${ids.length} earned</p><ul class="medals">${ids.map(id => { const b = DATA.badges[id], on = state.badges[id]; return `<li class="${on ? "" : "todo"}">${medal(id, !!on)}<b>${b.name.replace(/-/g, "\u2011")}</b><span class="soft">${on ? shortDay(on) : b.how}</span></li>`; }).join("")}</ul>`;
+    `<h2 class="track">Ranked badges</h2><p class="soft">Bronze, Silver, Gold, Platinum, Diamond. A rank you've earned is yours to keep.</p><ul class="medalist">${Object.keys(DATA.medals).filter(id => !DATA.medals[id].monthly).map(medalRow).join("")}</ul><h2 class="track">Monthly badges</h2><p class="soft">These start over on the 1st. Every month you win counts toward the rank.</p><ul class="medalist">${Object.keys(DATA.medals).filter(id => DATA.medals[id].monthly).map(medalRow).join("")}</ul><h2 class="track">Milestones</h2><p class="soft">${n} of ${ids.length} earned</p><ul class="medals">${ids.map(id => { const b = DATA.badges[id], on = state.badges[id]; return `<li class="${on ? "" : "todo"}">${medal(id, !!on)}<b>${b.name.replace(/-/g, "\u2011")}</b><span class="soft">${on ? shortDay(on) : b.how}</span></li>`; }).join("")}</ul>`;
 }
 
 /* ===== BACKUP =====
@@ -1438,7 +1489,7 @@ function readable() {
     weighIns: state.weights.map(x => ({ date: on(x.on), lb: x.lb })),
     monthlyGoals: [...state.goals, ...(state.goal ? [state.goal] : [])].map(g => ({ move: nm(g.id), target: goalText(g), from: on(g.start), to: on(g.end), reached: g.done ? on(g.done) : null, bestSoFar: goalBest(g) })),
     muayThai: state.fights.map(on),
-    badges: Object.entries(state.badges).map(([id, d]) => ({ name: DATA.badges[id].name, earned: on(d) }))
+    badges: [...Object.keys(state.medals).filter(tierNow).map(id => ({ name: DATA.medals[id].name, rank: DATA.tiers[tierNow(id) - 1].name, count: countFor(id), earned: on(state.medals[id][tierNow(id) - 1]) })), ...Object.entries(state.badges).map(([id, d]) => ({ name: DATA.badges[id].name, earned: on(d) }))]
   };
 }
 const backupText = () => JSON.stringify({ app: "skill-tree", exported: new Date().toISOString(), version: VERSION, readable: readable(), data: state }, null, 1);
@@ -1496,8 +1547,8 @@ const easier = id => WHERE[id].from;
 const harder = id => { const kids = Object.keys(WHERE).filter(m => WHERE[m].from === id); return kids.find(m => WHERE[m].level) || kids[0] || ""; };
 function needsList(id) {
   const q = reqs(id), opens = Object.keys(DATA.moves).map(m => ({ m, x: reqs(m).filter(x => x.move === id) })).filter(o => o.x.length).sort((a, b) => diffOf[a.m] - diffOf[b.m]);
-  const openText = ({ m, x }) => `${DATA.moves[m].name} (${x.map(y => y.fast ? y.n + " explosive reps" : unit(id, y.n)).join(" and ")})`, own = words(DATA.showcase[id]);
-  const few = opens.length <= 3 ? opens : own.length ? own.map(m => opens.find(o => o.m === m)).filter(Boolean) : [opens[0], opens[Math.floor(opens.length / 2)], opens[opens.length - 1]];
+  const openText = ({ m, x }) => `${DATA.moves[m].name} (${!x.length ? "further up" : x.map(y => y.fast ? y.n + " explosive reps" : unit(id, y.n)).join(" and ")})`, own = words(DATA.showcase[id]);
+  const few = opens.length <= 3 ? opens : own.length ? own.map(m => opens.find(o => o.m === m) || { m, x: [] }) : [opens[0], opens[Math.floor(opens.length / 2)], opens[opens.length - 1]];
   return (q.length ? `<h3 style="margin-top:18px">${locked(id) ? `Locked: ${q.filter(n => n.met).length} of ${q.length} requirements met` : "Unlocked"}</h3>
     <p class="soft">${locked(id) ? "Meet all of these to unlock it. Best single set, strict reps only, no kipping." : "What it builds on:"}</p>
     <ul class="req">${q.map(n => { const m = DATA.moves[n.move], mus = DATA.muscles[m.muscle]; return `<li><button data-open="${n.move}" class="${n.met ? "met" : ""}" style="--c:${mus.color}"><i>${n.met ? "&#10003;" : ""}</i><span><b>${m.name}: ${n.fast ? n.n + " explosive reps" : unit(n.move, n.n)}</b><span class="soft">${mus.name}. ${n.by ? `Covered by ${n.by}` : n.met ? "Done, your best is" : n.best ? "Not yet, your best is" : "Not yet, nothing logged"}${n.best && !n.by ? " " + unit(n.move, n.best) : ""}</span></span></button></li>`; }).join("")}</ul>` : "") +
