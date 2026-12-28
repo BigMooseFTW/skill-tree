@@ -1426,8 +1426,7 @@ const rankName = r => r ? `${DATA.tiers[Math.floor((r - 1) / 3)].name} ${STEPS[(
 const needs = (id, r) => { const L = ladder(id), t = L.three[r - 1]; return unit(id, L.one[r - 1]) + " in one set" + (t ? ` or 3 x ${t}` : ""); };
 // "Top 12%", "88% can do this" or "1 in 170"
 function rarity(id, r) {
-  if (soft(id)) return "";
-  if (state.about.level === "new" && RARITY[id][r - 1] >= 50) return "";
+  if (soft(id) || plain()) return "";
   const n = RARITY[id][r - 1], two = x => { const k = 10 ** Math.max(0, Math.floor(Math.log10(x)) - 1); return Math.round(x / k) * k; };
   return n >= 50 ? `${Math.round(n)}% can do this` : n >= 1 ? `Top ${n < 10 ? +n.toFixed(1) : Math.round(n)}%` : `1 in ${Math.min(1e5, two(100 / n)).toLocaleString()}`;
 }
@@ -1575,7 +1574,7 @@ function drawTree() {
   if (!spaced) spaceTree();
   const all = Object.keys(WHERE), rarest = all.filter(m => rankOf(m) && !soft(m)).sort((a, b) => RARITY[a][rankOf(a) - 1] - RARITY[b][rankOf(b) - 1])[0], seen = reveal(), shown = all.filter(m => seen[m]), todo = Object.keys(DATA.branches).filter(id => !state.branches[id].level), score = ids => ids.filter(m => rankOf(m)).length;
   $("tree").innerHTML = `<h1>Skill Tree</h1><p class="soft">${state.whole ? `${score(all)} of ${shown.length} moves ranked. Tap a move to learn it and log a set. Numbered moves are your workout path. A padlock means a move needs strength from other moves first, and its dots fill in as you meet each one.` : `${shown.filter(m => seen[m] === "open").length} moves open, ${score(all)} ranked. Tap one to learn it and log a set. Numbered moves are your workout path. Dim ones come next, and more appear as you get stronger.`}</p>
-    ${rarest ? `<button class="best" data-open="${rarest}"><span>Your rarest skill</span><b>${DATA.moves[rarest].name}</b><span class="rare">${rarity(rarest, rankOf(rarest))}</span></button>` : ""}
+    ${rarest && !plain() ? `<button class="best" data-open="${rarest}"><span>Your rarest skill</span><b>${DATA.moves[rarest].name}</b><span class="rare">${rarity(rarest, rankOf(rarest))}</span></button>` : ""}
     ${todo.length ? `<button class="big" data-test="${state.test ? state.test.id : todo[0]}">${state.test ? "Resume your placement test" : `Find my level: ${DATA.branches[todo[0]].name}`}</button>` : ""}
     <div class="jump">${Object.entries(DATA.muscles).map(([id, b]) => `<button data-jump="${id}" style="--c:${b.color}">${b.name}</button>`).join("")}</div><button class="text" data-fold="all">${state.tree.length > 1 ? "Fold all" : "Open all"}</button>` +
     Object.keys(WEB).map(bid => {
@@ -1654,11 +1653,12 @@ const COUNTS = {
 const countFor = id => DATA.medals[id].monthly ? Object.values(MONTHLY[id]()).filter(n => n >= DATA.medals[id].need).length : COUNTS[id]();
 const tierNow = id => (state.medals[id] || []).length;
 let toastOff = 0;
+const showBadge = id => id !== "rare" || !plain(); // it's about percentages
 function earn() { // runs before every save
   const now = new Date().toISOString(), won = Object.keys(DATA.badges).filter(id => !state.badges[id] && BADGE_RULES[id]());
   for (const id of won) state.badges[id] = now;
   const up = Object.keys(DATA.medals).filter(id => { const c = countFor(id), t = DATA.medals[id].tiers.filter(n => c >= n).length; if (t <= tierNow(id)) return false; const m = state.medals[id] = state.medals[id] || []; while (m.length < t) m.push(now); return true; });
-  const all = [...won, ...up]; if (!all.length) return;
+  const all = [...won.filter(showBadge), ...up]; if (!all.length) return;
   const label = id => won.includes(id) ? DATA.badges[id].name : `${DATA.medals[id].name}: ${DATA.tiers[tierNow(id) - 1].name}`, more = all.length > 2 ? ` and ${all.length - 2} more` : "";
   const t = $("toast"); t.innerHTML = `${medal(all[0], true)}<span><span class="soft">${all.length > 1 ? `${all.length} badges earned` : "Badge earned"}</span><b>${all.slice(0, 2).map(label).join(", ")}${more}</b></span>`;
   setTimeout(() => { try { t.hidePopover(); } catch {} try { t.showPopover(); } catch {} }); // on top of any open panel
@@ -1681,7 +1681,7 @@ let showPast = false, shown = 30; // the Workout tab shows today's plan or the h
 const mins = s => Math.max(1, Math.round((Date.parse(s.end) - Date.parse(s.start)) / 6e4));
 const switcher = () => `<div class="pair" style="margin:0 0 16px"><button data-hist="0" aria-pressed="${!showPast}">Today</button><button data-hist="1" aria-pressed="${showPast}">History and badges</button></div>`;
 function drawHistory() {
-  const S = state.sessions, ids = Object.keys(DATA.badges), n = ids.filter(id => state.badges[id]).length, wk = perWeek()[weekOf(Date.now())] || 0;
+  const S = state.sessions, ids = Object.keys(DATA.badges).filter(showBadge), n = ids.filter(id => state.badges[id]).length, wk = perWeek()[weekOf(Date.now())] || 0;
   $("workout").innerHTML = switcher() + `<h1>History</h1><p>${S.length ? `${S.length} ${S.length === 1 ? "workout" : "workouts"} so far, ${wk} this week.` : "Finish a workout and it shows up here."}</p>` +
     S.map((x, i) => [x, i]).reverse().slice(0, shown).map(([x, i]) => `<details class="past"><summary><b>${shortDay(x.start)}</b><span class="soft">${x.items.reduce((n, it) => n + it.sets.length, 0)} sets, about ${mins(x)} min${x.max ? `, max day ${x.max}` : x.easy ? ", easy week" : ""}</span></summary>${summary(x)}${loadOf(x) ? `<p>About ${lbs(loadOf(x))} moved in push-ups, pull-ups and dips. <span class="soft">That's an estimate.</span></p>` : ""}<button class="text" data-drop="${i}">Delete this workout</button></details>`).join("") +
     (S.length > shown ? `<button class="big quiet" data-hist="more">Show older workouts</button>` : "") +
@@ -1852,7 +1852,7 @@ function celebrate(mid, before, after, what, opened) {
   const up = after > before, c = up ? DATA.tiers[Math.floor((after - 1) / 3)].color : DATA.muscles[DATA.moves[opened[0]].muscle].color, names = opened.map(m => DATA.moves[m].name).join(" and ");
   $("rankup").style.setProperty("--t", c);
   $("rankup").innerHTML = up
-    ? `<div>${svg("huge", badge(after))}<p>Rank up</p><h1 id="rankName">${rankName(after)}</h1><h2>${DATA.moves[mid].name}</h2><p>${what}</p><p class="rare">${rarity(mid, after)}</p>${after < 15 ? `<p class="soft">Next: ${[rankName(after + 1), rarity(mid, after + 1)].filter(Boolean).join(", ")}</p>` : ""}${names ? `<p><strong>Also unlocked: ${names}</strong></p>` : ""}<button id="onward" class="big">Keep going</button></div>`
+    ? `<div>${svg("huge", badge(after))}<p>Rank up</p><h1 id="rankName">${rankName(after)}</h1><h2>${DATA.moves[mid].name}</h2><p>${what}</p>${rarity(mid, after) ? `<p class="rare">${rarity(mid, after)}</p>` : ""}${after < 15 ? `<p class="soft">Next: ${[rankName(after + 1), rarity(mid, after + 1)].filter(Boolean).join(", ")}</p>` : ""}${names ? `<p><strong>Also unlocked: ${names}</strong></p>` : ""}<button id="onward" class="big">Keep going</button></div>`
     : `<div>${svg("huge", badge(0, opened[0]))}<p>Unlocked</p><h1 id="rankName">${names}</h1><p>You've met every requirement.</p><button id="onward" class="big">Keep going</button></div>`;
   $("rankup").showModal();
   $("rankup").scrollTop = 0;
@@ -1882,6 +1882,7 @@ const PATHS = Object.fromEntries(Object.entries(DATA.branches).map(([id, b]) => 
 let rough = new Set(); // moves left out of this person's workouts
 const harsh = id => rough.has(id);
 const calm = () => state.about.level === "new" || state.about.sore.length > 0; // no max tests, explosive work or jumps
+const plain = () => state.about.level === "new"; // just starting: ranks, but no "Top X%" anywhere
 const soft = id => DATA.moves[id].gentle === true; // rehab-style: only shown to people who need them, never tested or rushed
 const wants = id => !soft(id) || calm() || rankOf(id) > 0;
 const settleAt = () => { const A = state.about, n = state.sessions.length + (A.level === "new" ? 0 : DATA.about.settle.from); return A.level === "new" || A.level === "some" && A.sore.length ? DATA.about.settle.steps.find(x => n < x.until) || null : null; };
