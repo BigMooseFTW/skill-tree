@@ -2,7 +2,7 @@
 
 A personal calisthenics tracker in one file, `index.html`. No frameworks, build step, accounts or backend.
 
-**What it does:** a skill tree of 235 moves grouped by main muscle, with animated how-tos, a Bronze to Diamond rank ladder for every move, gear swaps, the placement test, and the full-body workout with set logging, a rest timer, last session's numbers, a pain button, levels that move up, body weight with a graph and estimated load, tape measurements, body fat and FFMI, history, badges, and backup and restore.
+**What it does:** a skill tree of 235 moves grouped by main muscle, with animated how-tos, a Bronze to Diamond rank ladder for every move, gear swaps, the placement test, and the full-body workout with set logging, a rest timer, last session's numbers, a pain button, levels that move up, body weight with a graph, tape measurements, body fat and FFMI, history, badges, and backup and restore.
 
 - Edit moves, targets, rank ladders and gear in the `DATA` object at the top of the script. The drawings are in `FIGURES`, keyed by the same move ids.
 - Moves are grouped twice: `muscles` for the tree, `branches` for the five tracks that make up each full-body workout.

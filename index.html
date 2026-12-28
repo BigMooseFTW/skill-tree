@@ -1816,7 +1816,6 @@ function showSheet(keep) {
 `}
     ${locked(mid) ? "" : progressCard(mid)}
     ${goalForm(mid)}
-    ${loadRow(mid)}
     <h3 style="margin-top:22px">Rank ladder</h3>
     <div class="ladder">${DATA.tiers.map((t, i) => `<b style="color:${t.color}">${t.name}</b>` + STEPS.map((s, j) => { const k = i * 3 + j, th = L.three[k]; return `<span${k < r ? ` class="got" style="background:${t.color}"` : ""}><em>${s}</em>${L.one[k]}${isHold(m) ? "s" : ""}${th ? `<br>or 3x${th}` : ""}</span>`; }).join("")).join("")}</div>
     <h3 style="margin-top:22px">${level ? `${b.name} track, level ${level}` : "Side skill"}</h3><p>${how}</p>${level ? `<p class="soft">Target: ${ids.map(x => DATA.moves[x].name + ", " + goal(DATA.moves[x])).join(" + ")}.</p>` : ""}
@@ -1952,14 +1951,11 @@ function bestsFromToday(id) {
 
 /* ===== BODY: weight, measurements, body composition ===== */
 const weight = () => state.weights.length ? state.weights[state.weights.length - 1].lb : 0;
-const share = id => state.load[id] || DATA.load[id];
+const share = id => DATA.load[id]; // percent of body weight a rep moves. Older saves may hold their own in state.load; it isn't used
 const lbs = n => `${Math.round(n).toLocaleString()} lb`;
 const loadOf = s => s.lb ? s.items.reduce((sum, x) => sum + (DATA.load[x.id] && x.tempo !== "slowest" ? x.sets.reduce((a, b) => a + b, 0) * share(x.id) / 100 * s.lb : 0), 0) : 0;
 const hoursSince = iso => (Date.now() - Date.parse(iso)) / 36e5;
 const localTime = d => new Date(d - new Date(d).getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
-function loadRow(id) {
-  return !DATA.load[id] ? "" : `<div class="rest-set"><span>Estimated load${weight() ? `: about <strong id="lbs">${lbs(weight() * share(id) / 100)}</strong> a rep` : ". Add your weight in Body to see it"}<span class="soft">A rough share of your body weight. Change it if it feels off.</span></span><button data-share="-1" aria-label="Lower share">&minus;</button><b id="share">${share(id)}%</b><button data-share="1" aria-label="Higher share">+</button></div>`;
-}
 const ymd = iso => localTime(typeof iso === "number" ? iso : Date.parse(iso)).slice(0, 10); // the day on this phone, 2026-12-01
 const dayNo = iso => Date.parse(ymd(iso)) / 864e5;
 const onFor = day => day === ymd(Date.now()) ? new Date().toISOString() : new Date(day + "T12:00").toISOString();
@@ -3026,7 +3022,6 @@ document.addEventListener("click", ev => {
   else if (b.dataset.sect) { aboutMsg = ""; sect = b.dataset.sect; drawGear(); scrollTo(0, 0); }
   else if (b.dataset.bring) bring(b.dataset.bring);
   else if (b.dataset.body) bodyAct(b.dataset.body, b);
-  else if (b.dataset.share) { const id = open.id; state.load[id] = Math.min(150, Math.max(1, share(id) + +b.dataset.share)); if (state.load[id] === DATA.load[id]) delete state.load[id]; save(); $("share").textContent = share(id) + "%"; if ($("lbs")) $("lbs").textContent = lbs(weight() * share(id) / 100); }
   else if (b.dataset.week) { state[b.dataset.week] = new Date().toISOString(); save(); drawWorkout(); }
   else if (b.dataset.stuck) { const until = new Date(Date.now() + (b.dataset.stuck === "alt" ? DATA.easy.swapDays : DATA.easy.easeDays) * 864e5).toISOString(), br = state.branches[b.dataset.id]; if (b.dataset.stuck === "alt") br.alt = { id: b.dataset.alt, until }; else br.ease = until; br.stay = new Date().toISOString(); save(); drawWorkout(); }
   else if (b.dataset.stay) { state.branches[b.dataset.stay].stay = new Date().toISOString(); save(); drawWorkout(); }
