@@ -76,6 +76,37 @@ let bad = 0; const ok = (n, c) => { console.log(c ? "PASS" : "FAIL", n); if (!c)
   await p.click("[data-tab=workout]"); ok("workout shows the swap", (await p.textContent("#workout")).includes("Stands in for TRX row, leaning back")); await p.click("[data-tab=tree]"); await p.click('[data-open="row-lean"]'); await p.click("#sheet .note [data-open]"); ok("stand-in opens", (await p.textContent("#sheetName")) === "Shoulder-blade pull-up"); await close();
   await p.click("[data-tab=workout]"); await p.click("#workout [data-test=pull]");
   ok("test blocked without the gear", (await T()).includes("switched off")); 
+  // workout logging
+  await p.evaluate(() => { localStorage.clear(); }); await p.reload();
+  await p.evaluate(() => { Object.assign(state.branches, { push: { level: 3, hits: 0 }, pull: { level: 2, hits: 0 }, legs: { level: 3, hits: 0 }, core: { level: 2, hits: 0 }, arms: { level: 1, hits: 0 } });
+    state.sessions = [{ start: "2026-12-25T15:00:00.000Z", end: "2026-12-25T15:35:00.000Z", items: [{ track: "push", level: 3, for: "push-floor", id: "push-floor", sets: [9, 8, 7], left: 3 }] }]; save(); });
+  const W = () => p.textContent("#workout"), L = async a => { await p.locator(`#workout [data-live="${a}"]`).last().click(); await p.waitForTimeout(40); }, H = () => p.textContent("#workout h1");
+  const log = async n => { if (await p.locator('[data-live="go"]').count()) await L("go"); if (n) await p.fill("#setn", String(n)); await L("log"); if (await p.isVisible("#onward")) await p.click("#onward"); await p.waitForTimeout(40); };
+  await p.click("[data-tab=workout]"); ok("plan shows last time", (await W()).includes("Last time: 9, 8, 7 reps")); ok("plan fits 375px", await fits());
+  await p.click('[data-rest="15"]'); ok("rest length is adjustable", (await st()).rest === 75);
+  await L("start"); ok("workout starts with 6 moves of 3 sets", await p.locator(".steps button").count() === 6 && await p.locator(".sets button").count() === 3);
+  ok("last session shown and prefilled", (await W()).includes("9, 8, 7") && await p.inputValue("#setn") === "9"); ok("live screen fits 375px", await fits());
+  ok("log button is big and on screen", await p.evaluate(() => { const r = document.querySelector('[data-live="log"]').getBoundingClientRect(); return r.height >= 64 && r.width > 200 && r.bottom < innerHeight; }));
+  ok("workout tap targets at least 44px", await p.evaluate(() => [...document.querySelectorAll("#workout button")].every(x => { const r = x.getBoundingClientRect(); return r.width >= 44 && r.height >= 44; })));
+  await p.fill("#setn", "0"); await L("log"); ok("zero refused", (await p.textContent("#setmsg")).includes("whole number"));
+  await log(100); s = await st(); ok("set saved and rest starts at 75", s.day.items[0].sets[0] === 100 && ["1:15", "1:14"].includes(await p.textContent("#left")) && (await p.textContent("nav")).includes("Rest 1:1"));
+  await p.click('[data-set="0"]'); await log(10); s = await st(); ok("fixing a typo fixes the rank and keeps the rest", s.bests["push-floor"].one === 10 && s.day.items[0].sets.length === 1 && s.day.rest > 0);
+  await L("more"); ok("+15 works", /^1:(2|30)/.test(await p.textContent("#left"))); await p.reload(); ok("reload mid-workout keeps sets and rest", await p.isVisible("#workout") && /^1:(2|30)/.test(await p.textContent("#left")));
+  await p.evaluate(() => { state.day.rest = Date.now() + 300; }); await p.waitForSelector('[data-live="log"]'); ok("rest ends by itself", (await st()).day.rest === 0);
+  await log(10); await log(10); ok("3x10 gives Silver III; next move comes up", (await st()).bests["push-floor"].three === 10 && (await H()).startsWith("TRX row"));
+  // pain
+  await log(8); await L("go"); await L("hurt"); ok("pain stops the move and offers an easier one", (await W()).includes("Stopped for today") && (await W()).includes("Easier option: TRX row, standing tall") && await p.locator('[data-live="log"]').count() === 0); ok("pain screen fits", await fits());
+  await L("unhurt"); ok("pain can be undone", await p.isVisible('[data-live="log"]')); await L("hurt"); await L("swap"); ok("easier move takes the remaining 2 sets", (await H()) === "TRX row, standing tall" && await p.locator(".sets button").count() === 2);
+  await p.click("[data-tab=tree]"); await p.click('#tree [data-open="row-lean"]'); ok("sheet won't log a hurt move", await p.locator("#logit").count() === 0 && (await p.textContent("#sheet")).includes("comes back tomorrow")); await close(); await p.click("[data-tab=workout]");
+  await log(12); await log(12); ok("legs next", (await H()) === "Split squat"); await L("go");
+  await p.click("[data-tab=gear]"); await p.click("[data-gear=floor]"); await p.click("[data-tab=workout]"); ok("gear change keeps logged work and stays put", (await st()).day.items[2].sets.length === 2 && (await st()).day.items.length === 7); await p.click("[data-tab=gear]"); await p.click("[data-gear=floor]"); await p.click("[data-tab=workout]");
+  // hold timer
+  await p.evaluate(() => { state.day.at = state.day.items.findIndex(x => x.track === "core"); cur = null; drawWorkout(); }); await L("hold"); ok("hold counts you in", (await p.textContent("#holdsay")) === "Get ready"); await p.evaluate(() => { holdT0 = Date.now() - 31000; }); await p.waitForTimeout(400); ok("hold says when target is hit", (await p.textContent("#holdsay")) === "Target hit"); await L("stophold"); ok("hold time fills in", ["31", "32"].includes(await p.inputValue("#setn"))); await log();
+  await p.click('.steps button:last-child'); await L("go"); await L("next"); await p.click('.steps button:last-child'); await p.click('#workout .pair [data-live="finish"]'); ok("finishing early asks first", !!(await st()).day && (await W()).includes("Tap again")); await L("finish"); s = await st();
+  ok("session is saved", !s.day && s.sessions.length === 2 && s.sessions[1].items[0].sets.join() === "10,10,10" && s.sessions[1].items[1].hurt === true && (await W()).includes("Workout saved: 7 sets")); ok("level untouched for now", s.branches.push.level === 3);
+  ok("next plan avoids the hurt move today", (await W()).includes("Stands in for TRX row, leaning back, which hurt today")); await p.evaluate(() => { state.hurt["row-lean"] = "2026-1-1"; drawWorkout(); }); ok("and brings it back another day", !(await W()).includes("hurt today"));
+  await L("start"); await log(5); await p.evaluate(() => { state.day.last -= 13 * 36e5; save(); }); await p.reload(); ok("old workout asks before carrying on", (await H()) === "Unfinished workout"); await L("resume"); ok("and can carry on", (await H()) === "Floor push-up"); await L("finish"); await L("finish");
+  await p.evaluate(() => { localStorage.setItem("skilltree.save", JSON.stringify({ v: 2, rest: 9999, sessions: ["x", { start: "no" }], day: { start: "2026-12-28T00:00:00Z", items: [{ track: "zz" }] }, hurt: 5 })); }); await p.reload(); s = await st(); ok("odd workout data is repaired", s.rest === 60 && !s.sessions.length && s.day === null);
   const q = await c.newPage(); q.on("pageerror", e => errs.push(e.message)); await q.addInitScript(() => Object.defineProperty(window, "localStorage", { get() { throw new Error("no"); } })); await q.goto(U);
   ok("works with storage blocked, and says so", await q.isVisible("#warn") && await q.locator(".node").count() > 70);
   ok("no script errors " + errs, !errs.length);
