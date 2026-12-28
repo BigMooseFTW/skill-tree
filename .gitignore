@@ -1,2 +1,4 @@
 # exported personal data never belongs in this repo
 skill-tree-*.json
+skill-tree-*weights*.json
+*.xlsx
