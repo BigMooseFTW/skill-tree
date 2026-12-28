@@ -12,6 +12,7 @@ A personal calisthenics tracker in one file, `index.html`. No frameworks, build 
 - Open the app from a web address. Opened straight from a file, Chrome sometimes lost saved data on a quick reload (seen in testing).
 - Every third session a track swaps its main move for a similar one (`adjacent`, `rotate`). A monthly goal adds sets toward one move, or toward what a locked move needs.
 - `pace`, `days` and `fast` set the tempo counts, the Strength, Speed and Volume days, and what you need before a move can be done explosively. Explosive sets have their own best and no rank.
+- `max`, `easy` and `band` set the monthly max week, the planned easy week, the stuck-move suggestions and the extra band sets.
 - `recipes` say what to train for 23 goals. The training numbers come from `research/training-rules.js`, which marks what is sourced and what is a guess.
 - Data is saved in the browser's localStorage under `skilltree.save`, with a version number. It stays on that device, in that browser.
 - To add a move: give it an entry in `DATA.moves` and a drawing in `FIGURES`, then run `node tools/layout.js` to tidy the tree.

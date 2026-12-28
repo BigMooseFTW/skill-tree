@@ -77,7 +77,7 @@ const TRAINING = {
       why: "Lifters ease off about every 5 to 6 weeks for about a week, mostly by cutting sets and reps and keeping the same moves: EASE1, EASE2. The triggers and 60% are est." },
     planned: { everyWeeks: 8, first: 9, // the only easy week the app schedules. Chosen setting, 2026-12-28: about every other month
       rule: "Count training weeks. Weeks 9, 17, 25 and so on are easy for all tracks: 2 sets each at 60%. Each one is week 1 of a block, right after a max week, so that block is easy, build, build, max. Show it ahead of time and let the user skip it.",
-      reset: "If the user took 7 or more days off, count that as the easy week and start the 8 weeks again.", why: "EASE1 found every 5 to 6 weeks is typical. 8 is the user's choice." }
+      reset: "If the user took 7 or more days off, count that as the easy week and start the 8 weeks again.", why: "EASE1 found every 5 to 6 weeks is typical. 8 is a preference." }
   },
 
   /* 3. MONTHLY GOAL ----------------------------------------------------
@@ -187,7 +187,7 @@ const TRAINING = {
 
   /* 5. MAX WEEK. Once per block. ---------------------------------------- */
   max: {
-    days: [ // the user's own plan: every day is still full body
+    days: [ // a chosen layout: every day is still full body
       { test: ["push", "pull"], light: ["legs", "core", "arms"] },
       { test: ["legs", "biceps or triceps"], light: ["push", "pull", "core", "calves"] },
       { test: ["core", "calves", "grip if it's in the plan"], light: ["push", "pull", "legs", "biceps or triceps"] }
@@ -207,7 +207,7 @@ const TRAINING = {
       "Same or worse than last month: suggest an adjacent anchor for 2 weeks. Never ease automatically.",
       "Suggest next month's goal: the missed goal first, then the area with the lowest rank among biceps, triceps, forearms and calves, then the closest locked skill."
     ],
-    why: "No more than one max test a month: MAR2. Everything else is est, built on the user's own layout."
+    why: "No more than one max test a month: MAR2. Everything else is est, built on a chosen layout."
   },
 
   /* 6. BANDS. gear.band starts off. ----------- */
@@ -221,7 +221,7 @@ const TRAINING = {
       resist: ["push-floor", "push-feetup", "push-narrow", "squat-body", "split-squat", "glute-bridge", "one-bridge", "calf-two", "calf-one"],
       resistRule: "Offer it once the move's exit is met and the user wants to stay on it. Aim for 3 x 8 to 12.",
       why: "Band push-ups gave about the same strength as bench press at matched effort: BAND1. Bands for a first pull-up: MAR1" },
-    skills: { // same fields as DATA.moves. They need figures only once the user has bands
+    skills: { // same fields as DATA.moves. They need figures only once bands are owned
       "band-apart":   { name: "Band pull-apart", muscle: "back", also: ["shoulders"], from: "prone-pull", target: "reps", gear: ["band"], diff: 1, cues: ["Hold the band in front with straight arms.", "Pull it apart until it touches your chest.", "Return slowly."], pose: "Standing, arms straight ahead > arms out to the sides" },
       "band-lateral": { name: "Band side raise", muscle: "shoulders", also: [], from: "scap-push", target: "reps", gear: ["band"], diff: 2, cues: ["Stand on the band.", "Raise your arms out to shoulder height.", "Lower for 3 seconds."], pose: "Standing on band, arms down > arms out at shoulder height" },
       "band-press":   { name: "Band overhead press", muscle: "shoulders", also: ["triceps"], from: "band-lateral", target: "reps", gear: ["band"], diff: 3, cues: ["Stand on the band, hands at your shoulders.", "Press straight up.", "Keep your ribs down."], pose: "Standing on band, hands at shoulders > arms overhead" },
