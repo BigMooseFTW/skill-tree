@@ -7,6 +7,7 @@ A personal calisthenics tracker in one file, `index.html`. No frameworks, build 
 
 - Edit moves, targets, rank ladders and gear in the `DATA` object at the top of the script. The drawings are in `FIGURES`, keyed by the same move ids.
 - Moves are grouped twice: `muscles` for the tree, `branches` for the five tracks that make up each full-body workout.
+- Complex side skills stay locked until every entry in their `needs` is met. Entries can come from any muscle.
 - Ranks and levels are separate. A rank comes from your best result on one move: a single set, or the same number in all 3 sets. A level opens after hitting the target in 2 separate sessions.
 - Data is saved in the browser's localStorage under `skilltree.save`, with a version number. It stays on that device, in that browser.
 - Checks: `node tests/check.js` (needs Playwright).

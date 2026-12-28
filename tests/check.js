@@ -19,6 +19,8 @@ let bad = 0; const ok = (n, c) => { console.log(c ? "PASS" : "FAIL", n); if (!c)
   ok("ladders ascend; every target is Silver III", await p.evaluate(() => Object.values(DATA.ladders).every(L => ["one", "three"].every(w => { const a = L[w].filter(x => x !== null); return L[w].length === 15 && a.every((x, i) => !i || x > a[i - 1]); })) && Object.keys(DATA.moves).every(m => { const t = DATA.targets[DATA.moves[m].target]; return rankName(rankOf(m, { one: 0, three: t.reps || t.secs })) === "Silver III"; })));
   ok("swaps always fit the gear, in all 16 combinations", await p.evaluate(() => { const g = Object.keys(DATA.gear); let good = true; for (let i = 0; i < 16; i++) { g.forEach((k, j) => state.gear[k] = !!(i >> j & 1)); for (const m in DATA.moves) { const d = doable(m); if (d && missing(DATA.moves[d]).length || !missing(DATA.moves[m]).length && d !== m) good = false; } } g.forEach(k => state.gear[k] = true); return good; }));
 
+  ok("requirements: valid moves, side skills only, no loops", await p.evaluate(() => { const M = DATA.moves, loop = (id, seen) => seen.includes(id) || Object.keys(M[id].needs || {}).some(x => loop(x, [...seen, id])); return Object.keys(M).every(id => !M[id].needs || !WHERE[id].level && Object.entries(M[id].needs).every(([x, n]) => M[x] && Number.isInteger(n) && n > 0) && !loop(id, [])); }));
+
   // saves
   await set(JSON.stringify({ v: 1, since: "2026-12-28T13:05:00.000Z", opens: 4, gear: { trx: false, bar: true, wall: true, floor: true }, branches: { push: { level: 3, hits: 0 } } }));
   await p.reload(); let s = await st();
@@ -40,6 +42,16 @@ let bad = 0; const ok = (n, c) => { console.log(c ? "PASS" : "FAIL", n); if (!c)
   ok("sheet fits 375px", await p.evaluate(() => { const e = document.querySelector("#sheet .scrolls"); return e.scrollWidth <= e.clientWidth; }));
   ok("rank doesn't change level", (await st()).branches.push.level === 3);
   await p.click("#up"); ok("Harder goes to level 4", (await p.textContent("#sheetName")) === "Feet-up push-up"); ok("lock explained", (await p.textContent("#sheet")).includes("Hit the target on Floor push-up in 2 separate sessions")); await p.click("#down"); await close();
+  // locks: the L-sit pull-up
+  const best = o => p.evaluate(o => { for (const k in o) state.bests[k] = { one: o[k], three: 0 }; save(); drawTree(); }, o), lp = '#tree [data-open="l-pull"]';
+  await best({ "pull-up": 5 }); await p.click(lp);
+  ok("5 pull-ups don't unlock the L-sit pull-up", (await p.textContent("#sheet")).includes("Locked: 0 of 4") && await p.locator("#logit").count() === 0); await close();
+  await best({ "pull-up": 30 }); await p.click(lp); ok("30 pull-ups alone don't either", (await p.textContent("#sheet")).includes("Locked: 1 of 4"));
+  await p.click('.req [data-open="l-sit"]'); ok("a requirement opens its own move", (await p.textContent("#sheetName")) === "Floor L-sit"); await close();
+  await best({ "leg-raise": 10, "bent-hang": 15, "knee-raise": 10, "tri-press": 5 }); await p.click('#tree [data-open="l-sit"]'); await p.fill("#count", "9"); await p.click("#logit"); ok("9 seconds isn't enough", !(await p.textContent("#rankup")).includes("L-sit pull-up")); await p.click("#onward");
+  await p.fill("#count", "10"); await p.click("#logit"); ok("the last requirement unlocks it", (await p.textContent("#rankup")).includes("L-sit pull-up")); await p.click("#onward"); await close();
+  await p.click(lp); ok("now it can be logged", await p.isVisible("#logit")); await close(); await p.evaluate(() => { state.bests = {}; save(); drawTree(); });
+  await best({ "push-floor": 10, "pike": 8, "plank": 45 }); await p.evaluate(() => { state.bests["push-floor"].three = 10; save(); drawTree(); });
   await p.click('[data-open="wall-hs"]'); ok("side skill explained", (await p.textContent("#sheet")).includes("side skill")); await p.click('[data-add="1"]'); ok("holds step by 5", await p.inputValue("#count") === "15"); await close();
   await p.reload(); ok("rank survives a reload", (await p.getAttribute('[data-open="push-floor"]', "aria-label")).includes("Silver III"));
   await p.click('[data-open="push-floor"]'); await p.click("#wipe"); ok("clear asks first", !!(await st()).bests["push-floor"]); await p.click("#wipe"); ok("clear works", !(await st()).bests["push-floor"]); await close();

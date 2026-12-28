@@ -33,6 +33,11 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;touch-
 .node svg{display:block;width:64px;height:64px;margin:auto;overflow:visible;border-radius:50%;box-shadow:0 0 22px 2px color-mix(in srgb,var(--g) 45%,transparent)}
 .node.main svg:not(svg svg){width:76px;height:76px;margin-top:-6px}
 .node svg svg{overflow:hidden;border-radius:0;box-shadow:none;margin:0}
+.node.locked>svg:first-child{opacity:.5}
+.node .orbs{position:absolute;left:50%;top:-8px;width:80px;height:80px;margin:0 0 0 -40px;border-radius:0;box-shadow:none;pointer-events:none}
+.req{list-style:none;padding:0!important}.req button{display:flex;gap:12px;align-items:center;width:100%;min-height:58px;text-align:left;border-top:1px solid #2c3a33;padding:8px 0}
+.req i{flex:none;width:26px;height:26px;border-radius:50%;border:3px solid var(--c);color:#10130f;font:800 15px/20px system-ui;text-align:center}.req .met i{background:var(--c)}
+.req span span{display:block}
 .node span{display:block;margin-top:9px;font-size:14px;font-weight:600;line-height:1.15;text-shadow:0 0 4px var(--bg),0 0 4px var(--bg),0 0 8px var(--bg)}
 .node i{position:absolute;left:14px;top:-8px;width:26px;height:26px;border-radius:50%;background:var(--c);color:#10130f;font:800 16px/26px var(--head)}
 .node.now>svg{box-shadow:0 0 0 4px var(--bg),0 0 0 7px var(--c),0 0 30px 8px var(--c)}
@@ -136,6 +141,9 @@ nav [aria-current]{color:#17130a;background:var(--go)}
                      To add a move, give it a "from" and a figure, and the
                      tree places it for you. Side skills have ranks but
                      don't affect your level or your workouts.
+             needs   side skills only: what unlocks it. Each entry is a move and
+                     the best single set required there (reps or seconds), and
+                     all of them must be met. They can be from any muscle.
              spot    side skills only, optional: [row, column] to place it by
                      hand, both counted from 0. Handy when lines cross.
              gear    ids of the gear it needs. "floor" means room to lie down
@@ -184,7 +192,7 @@ const DATA = {
     back:      { name: "Back",                color: "#5cc8ff" },
     biceps:    { name: "Biceps",              color: "#d59bff" },
     forearms:  { name: "Forearms & Grip",     color: "#ff94cf" },
-    core:      { name: "Core",                color: "#f0e07a" },
+    core:      { name: "Core",                color: "#f4f1e4" },
     quads:     { name: "Quads",               color: "#7be08a" },
     hams:      { name: "Hamstrings & Glutes", color: "#59d6c0" },
     calves:    { name: "Calves",              color: "#a9b8ff" }
@@ -240,47 +248,47 @@ const DATA = {
     "push-close":  { name: "Close-hands wall push-up", muscle: "triceps", also: ["chest"], from: "push-wall", target: "reps", gear: ["wall"], cues: ["Hands close together at chest height.", "Keep your elbows near your ribs.", "Press until your arms are straight."] },
     "push-narrow": { name: "Close-hands push-up", muscle: "triceps", also: ["chest", "shoulders"], from: "push-close", target: "reps", gear: ["floor"], cues: ["Hands under your chest, close together.", "Elbows brush your ribs.", "Lock out at the top."] },
     "pike": { name: "Pike push-up", muscle: "shoulders", also: ["triceps"], from: "push-floor", target: "heavy", gear: ["floor"], cues: ["Hips high, body in an upside-down V.", "Lower the top of your head toward the floor.", "Press back up and away."] },
-    "wall-hs": { name: "Wall handstand hold", muscle: "shoulders", also: ["core", "triceps"], from: "pike", target: "skill", gear: ["wall", "floor"], cues: ["Learn to come down safely before you hold for time.", "Push the floor away and squeeze your glutes.", "Clear the space around you."] },
-    "hspu": { name: "Wall handstand push-up", muscle: "shoulders", also: ["triceps"], from: "wall-hs", target: "heavy", gear: ["wall", "floor"], cues: ["Only once your wall handstand is solid.", "Put a folded mat under your head.", "Lower slowly, then press."] },
-    "free-hs": { name: "Free handstand", muscle: "shoulders", also: ["core", "forearms"], from: "wall-hs", target: "skill", gear: ["floor"], cues: ["Kick up gently; practice stepping out first.", "Balance with your fingertips.", "Look at the floor between your hands."] },
-    "one-arm-push": { name: "One-arm push-up", muscle: "chest", also: ["triceps", "core"], from: "push-floor", target: "heavy", side: true, gear: ["floor"], cues: ["Set your feet wide.", "Keep your hips level as you lower.", "Start with your hand on something raised."] },
+    "wall-hs": { name: "Wall handstand hold", muscle: "shoulders", also: ["core", "triceps"], from: "pike", target: "skill", gear: ["wall", "floor"], needs: { "pike": 8, "plank": 45 }, cues: ["Learn to come down safely before you hold for time.", "Push the floor away and squeeze your glutes.", "Clear the space around you."] },
+    "hspu": { name: "Wall handstand push-up", muscle: "shoulders", also: ["triceps"], from: "wall-hs", target: "heavy", gear: ["wall", "floor"], needs: { "wall-hs": 30, "pike": 12, "push-narrow": 10 }, cues: ["Only once your wall handstand is solid.", "Put a folded mat under your head.", "Lower slowly, then press."] },
+    "free-hs": { name: "Free handstand", muscle: "shoulders", also: ["core", "forearms"], from: "wall-hs", target: "skill", gear: ["floor"], needs: { "wall-hs": 40, "hollow": 30 }, cues: ["Kick up gently; practice stepping out first.", "Balance with your fingertips.", "Look at the floor between your hands."] },
+    "one-arm-push": { name: "One-arm push-up", muscle: "chest", also: ["triceps", "core"], from: "push-floor", target: "heavy", side: true, gear: ["floor"], needs: { "push-feetup": 15, "push-narrow": 15, "side-plank": 45 }, cues: ["Set your feet wide.", "Keep your hips level as you lower.", "Start with your hand on something raised."] },
     "lean-push": { name: "Leaning push-up", muscle: "shoulders", also: ["chest", "triceps"], from: "pike", spot: [1, 2], target: "heavy", gear: ["floor"], cues: ["Hands beside your ribs, fingers turned out.", "Lean your shoulders past your hands.", "Hold the lean the whole way."] },
-    "tuck-planche": { name: "Tuck planche", muscle: "shoulders", also: ["core", "chest"], from: "lean-push", target: "skill", gear: ["floor"], cues: ["Warm up your wrists first.", "Lean forward and round your upper back.", "Knees to chest, feet off the floor."] },
-    "bar-dip": { name: "Straight-bar dip", muscle: "chest", also: ["triceps", "shoulders"], from: "push-trx", target: "heavy", gear: ["bar"], cues: ["Needs a fixed bar with space above it, not a doorway bar.", "Lean forward over the bar.", "Press until your arms are straight."] },
+    "tuck-planche": { name: "Tuck planche", muscle: "shoulders", also: ["core", "chest"], from: "lean-push", target: "skill", gear: ["floor"], needs: { "lean-push": 8, "l-sit": 10, "hollow": 30 }, cues: ["Warm up your wrists first.", "Lean forward and round your upper back.", "Knees to chest, feet off the floor."] },
+    "bar-dip": { name: "Straight-bar dip", muscle: "chest", also: ["triceps", "shoulders"], from: "push-trx", target: "heavy", gear: ["bar"], needs: { "push-floor": 15, "tri-press": 8 }, cues: ["Needs a fixed bar with space above it, not a doorway bar.", "Lean forward over the bar.", "Press until your arms are straight."] },
     "y-raise": { name: "TRX Y raise", muscle: "shoulders", also: ["back"], from: "row-tall", target: "reps", gear: ["trx"], cues: ["Keep your arms straight throughout.", "Open your arms up into a Y.", "Stand more upright to make it easier."] },
     "face-pull": { name: "TRX face pull", muscle: "back", also: ["shoulders"], from: "row-lean", target: "reps", gear: ["trx"], cues: ["Pull the handles toward your temples.", "Keep your elbows high and wide.", "Squeeze your upper back."] },
-    "one-arm-hang": { name: "One-arm hang", muscle: "forearms", also: ["back", "core"], from: "dead-hang", target: "skill", side: true, gear: ["bar"], cues: ["Get comfortable with two-arm hangs first.", "Keep your shoulder pulled down and active.", "Bring the other hand back before you let go."] },
+    "one-arm-hang": { name: "One-arm hang", muscle: "forearms", also: ["back", "core"], from: "dead-hang", target: "skill", side: true, gear: ["bar"], needs: { "dead-hang": 45 }, cues: ["Get comfortable with two-arm hangs first.", "Keep your shoulder pulled down and active.", "Bring the other hand back before you let go."] },
     "top-hold": { name: "Chin-over-bar hold", muscle: "back", also: ["biceps", "forearms"], from: "pull-lower", target: "skill", gear: ["bar"], cues: ["Step up so your chin starts over the bar.", "Pull your elbows down and in.", "Lower slowly when you finish."] },
-    "towel-pull": { name: "Towel pull-up", muscle: "forearms", also: ["back", "biceps"], from: "towel-hang", target: "heavy", gear: ["bar"], cues: ["Loop two strong towels over the bar and test them.", "Grip hard before you pull.", "Lower under control."] },
-    "l-pull": { name: "L-sit pull-up", muscle: "back", also: ["core", "biceps"], from: "pull-up", target: "heavy", gear: ["bar"], cues: ["Lift your legs level before you pull.", "Keep your knees as straight as you can.", "Don't swing."] },
-    "tuck-lever": { name: "Tuck front lever", muscle: "back", also: ["core"], from: "pull-up", target: "skill", gear: ["bar"], cues: ["Tuck your knees tight to your chest.", "Lift your hips until your back is level.", "Push down on the bar with straight arms."] },
-    "front-lever": { name: "Front lever", muscle: "back", also: ["core"], from: "tuck-lever", target: "skill", gear: ["bar"], cues: ["Own the tuck hold first.", "Stretch one leg at a time.", "Keep your body in one straight line."] },
-    "muscle-up": { name: "Muscle-up", muscle: "back", also: ["chest", "triceps"], from: "l-pull", target: "heavy", gear: ["bar"], cues: ["Needs a fixed bar with space above it, not a doorway bar.", "Build strong pull-ups and dips first.", "Pull high, then lean over and press."] },
+    "towel-pull": { name: "Towel pull-up", muscle: "forearms", also: ["back", "biceps"], from: "towel-hang", target: "heavy", gear: ["bar"], needs: { "pull-up": 8, "towel-hang": 30 }, cues: ["Loop two strong towels over the bar and test them.", "Grip hard before you pull.", "Lower under control."] },
+    "l-pull": { name: "L-sit pull-up", muscle: "back", also: ["core", "biceps"], from: "pull-up", target: "heavy", gear: ["bar"], needs: { "pull-up": 8, "l-sit": 10, "leg-raise": 10, "bent-hang": 15 }, cues: ["Lift your legs level before you pull.", "Keep your knees as straight as you can.", "Don't swing."] },
+    "tuck-lever": { name: "Tuck front lever", muscle: "back", also: ["core"], from: "pull-up", target: "skill", gear: ["bar"], needs: { "pull-up": 5, "hollow": 30, "leg-raise": 8 }, cues: ["Tuck your knees tight to your chest.", "Lift your hips until your back is level.", "Push down on the bar with straight arms."] },
+    "front-lever": { name: "Front lever", muscle: "back", also: ["core"], from: "tuck-lever", target: "skill", gear: ["bar"], needs: { "tuck-lever": 15, "leg-raise": 12, "hollow": 45 }, cues: ["Own the tuck hold first.", "Stretch one leg at a time.", "Keep your body in one straight line."] },
+    "muscle-up": { name: "Muscle-up", muscle: "back", also: ["chest", "triceps"], from: "l-pull", target: "heavy", gear: ["bar"], needs: { "pull-up": 10, "bar-dip": 10, "top-hold": 10, "hollow": 30 }, cues: ["Needs a fixed bar with space above it, not a doorway bar.", "Build strong pull-ups and dips first.", "Pull high, then lean over and press."] },
     "glute-bridge": { name: "Glute bridge", muscle: "hams", also: ["core"], from: "wall-sit", target: "reps", gear: ["floor"], cues: ["Feet flat, close to your hips.", "Drive through your heels and lift.", "Squeeze your glutes at the top."] },
     "one-bridge": { name: "One-leg glute bridge", muscle: "hams", also: ["core"], from: "glute-bridge", target: "reps", side: true, gear: ["floor"], cues: ["Hold one leg out straight.", "Keep your hips level.", "Push through your heel."] },
     "ham-curl": { name: "TRX hamstring curl", muscle: "hams", also: ["core"], from: "glute-bridge", target: "reps", gear: ["trx", "floor"], cues: ["Heels in the straps, hips off the floor.", "Pull your heels toward you.", "Don't let your hips drop."] },
     "lunge": { name: "Reverse lunge", muscle: "quads", also: ["hams"], from: "squat-trx", target: "reps", side: true, gear: [], cues: ["Step back and lower straight down.", "Keep your front heel planted.", "Push back up to standing."] },
-    "jump-squat": { name: "Jump squat", muscle: "quads", also: ["hams", "calves"], from: "step-up", target: "reps", gear: [], cues: ["Dip, then jump straight up.", "Land softly and quietly.", "Stop when your landings get heavy."] },
+    "jump-squat": { name: "Jump squat", muscle: "quads", also: ["hams", "calves"], from: "step-up", target: "reps", gear: [], needs: { "squat-body": 20, "calf-two": 20 }, cues: ["Dip, then jump straight up.", "Land softly and quietly.", "Stop when your landings get heavy."] },
     "step-up": { name: "Step-up", muscle: "quads", also: ["hams"], from: "split-squat", spot: [3, 1], target: "reps", side: true, gear: ["floor"], cues: ["Use a step that can't slide or tip.", "Put your whole foot on it.", "Stand tall, then step down slowly."] },
     "one-wall-sit": { name: "One-leg wall sit", muscle: "quads", also: ["hams"], from: "split-trx", target: "skill", side: true, gear: ["wall"], cues: ["Start in a normal wall sit.", "Straighten one leg in front of you.", "Keep your hips level."] },
-    "pistol": { name: "Pistol squat", muscle: "quads", also: ["hams", "core"], from: "one-leg", target: "heavy", side: true, gear: [], cues: ["Own the TRX version first.", "Reach your arms forward for balance.", "Keep your heel down."] },
+    "pistol": { name: "Pistol squat", muscle: "quads", also: ["hams", "core"], from: "one-leg", target: "heavy", side: true, gear: [], needs: { "one-leg": 10, "one-wall-sit": 15, "leg-lift": 10 }, cues: ["Own the TRX version first.", "Reach your arms forward for balance.", "Keep your heel down."] },
     "climber": { name: "Mountain climber", muscle: "core", also: ["shoulders"], from: "dead-bug", target: "reps", side: true, gear: ["floor"], cues: ["Hands under your shoulders.", "Drive one knee toward your chest.", "Keep your hips low and steady."] },
     "hollow": { name: "Hollow hold", muscle: "core", from: "plank", target: "hold", gear: ["floor"], cues: ["Press your lower back into the floor.", "Reach your arms and legs long.", "Bend your knees if your back lifts."] },
     "side-dip": { name: "Side plank dip", muscle: "core", also: ["shoulders"], from: "side-plank", spot: [2, 2], target: "reps", side: true, gear: ["floor"], cues: ["Start in a side plank.", "Lower your hip toward the floor.", "Lift it back above level."] },
     "trx-plank": { name: "TRX plank", muscle: "core", also: ["shoulders"], from: "side-plank", target: "hold", gear: ["trx", "floor"], cues: ["Toes in the straps, elbows under your shoulders.", "Brace before you lift your knees.", "Don't let your hips sag."] },
-    "fallout": { name: "TRX fallout", muscle: "core", also: ["shoulders", "back"], from: "side-plank", target: "reps", gear: ["trx"], cues: ["Face away from the anchor, arms straight.", "Lean out as your arms go overhead.", "Pull back with your abs, not your arms."] },
+    "fallout": { name: "TRX fallout", muscle: "core", also: ["shoulders", "back"], from: "side-plank", target: "reps", gear: ["trx"], needs: { "plank": 45 }, cues: ["Face away from the anchor, arms straight.", "Lean out as your arms go overhead.", "Pull back with your abs, not your arms."] },
     "trx-tuck": { name: "TRX knee tuck", muscle: "core", also: ["shoulders"], from: "trx-plank", target: "reps", gear: ["trx", "floor"], cues: ["Toes in the straps, hands on the floor.", "Pull your knees to your chest.", "Return slowly to a straight body."] },
-    "trx-pike": { name: "TRX pike", muscle: "core", also: ["shoulders"], from: "trx-tuck", target: "heavy", gear: ["trx", "floor"], cues: ["Keep your legs straight.", "Lift your hips toward the ceiling.", "Lower with control."] },
-    "l-sit": { name: "Floor L-sit", muscle: "core", also: ["triceps", "quads"], from: "knee-raise", target: "skill", gear: ["floor"], cues: ["Hands flat beside your hips.", "Push down and lift off the floor.", "Start with your knees bent if you need to."] },
-    "toes-bar": { name: "Toes to bar", muscle: "core", also: ["forearms", "back"], from: "leg-raise", target: "heavy", gear: ["bar"], cues: ["Start from a still hang.", "Lift your feet all the way to the bar.", "Lower slowly so you don't swing."] },
+    "trx-pike": { name: "TRX pike", muscle: "core", also: ["shoulders"], from: "trx-tuck", target: "heavy", gear: ["trx", "floor"], needs: { "trx-tuck": 10, "pike": 5 }, cues: ["Keep your legs straight.", "Lift your hips toward the ceiling.", "Lower with control."] },
+    "l-sit": { name: "Floor L-sit", muscle: "core", also: ["triceps", "quads"], from: "knee-raise", target: "skill", gear: ["floor"], needs: { "knee-raise": 10, "tri-press": 5 }, cues: ["Hands flat beside your hips.", "Push down and lift off the floor.", "Start with your knees bent if you need to."] },
+    "toes-bar": { name: "Toes to bar", muscle: "core", also: ["forearms", "back"], from: "leg-raise", target: "heavy", gear: ["bar"], needs: { "leg-raise": 10, "dead-hang": 30 }, cues: ["Start from a still hang.", "Lift your feet all the way to the bar.", "Lower slowly so you don't swing."] },
     "finger-push": { name: "Fingertip wall push-up", muscle: "forearms", also: ["chest"], from: "curl-tall", target: "reps", gear: ["wall"], cues: ["Spread your fingers and press with the pads.", "Stand closer to make it easier.", "Stop if your fingers buckle."] },
     "bent-hang": { name: "Bent-arm hang", muscle: "biceps", also: ["back", "forearms"], from: "chin-up", target: "skill", gear: ["bar"], cues: ["Palms face you, elbows at a right angle.", "Keep your shoulders down.", "Lower slowly when you finish."] },
     "tri-press": { name: "Floor triceps press", muscle: "triceps", also: ["core"], from: "triceps", spot: [1, 1], target: "heavy", gear: ["floor"], cues: ["Start in a forearm plank.", "Press your palms down until your arms are straight.", "Do it from your knees to make it easier."] },
-    "one-curl": { name: "One-arm TRX curl", muscle: "biceps", also: ["forearms", "core"], from: "chin-up", target: "heavy", side: true, gear: ["trx"], cues: ["Stand tall to start; it's a big jump.", "Don't let your body twist.", "Lower slowly."] },
+    "one-curl": { name: "One-arm TRX curl", muscle: "biceps", also: ["forearms", "core"], from: "chin-up", target: "heavy", side: true, gear: ["trx"], needs: { "curl-lean": 12, "side-plank": 30 }, cues: ["Stand tall to start; it's a big jump.", "Don't let your body twist.", "Lower slowly."] },
     "bent-calf": { name: "Bent-knee calf raise", muscle: "calves", from: "calf-slow", target: "reps", gear: [], cues: ["Keep your knees bent the whole time.", "Rise onto the balls of your feet.", "Lower slowly."] },
     "hinge": { name: "One-leg hip hinge", muscle: "hams", also: ["core"], from: "wall-sit", target: "reps", side: true, gear: [], cues: ["Stand on one leg with a soft knee.", "Tip forward from the hip, back flat.", "Squeeze your glutes to stand tall."] },
     "shin-raise": { name: "Shin raise", muscle: "calves", from: "calf-two", target: "reps", gear: ["wall"], cues: ["Lean your hips on the wall, feet out in front.", "Lift your toes toward your shins.", "Lower them slowly."] },
-    "pogo": { name: "Pogo hop", muscle: "calves", from: "step-calf", target: "reps", gear: [], cues: ["Small, quick hops off the balls of your feet.", "Keep your knees almost straight.", "Stop if your landings get heavy."] },
+    "pogo": { name: "Pogo hop", muscle: "calves", from: "step-calf", target: "reps", gear: [], needs: { "calf-one": 15 }, cues: ["Small, quick hops off the balls of your feet.", "Keep your knees almost straight.", "Stop if your landings get heavy."] },
     "step-calf": { name: "Step-edge calf raise", muscle: "calves", from: "calf-one-slow", target: "reps", side: true, gear: ["wall"], cues: ["Ball of your foot on a step that can't slide.", "Fingertips on a wall for balance.", "Drop your heel below the step, then rise."] }
   }
 };
@@ -535,8 +543,13 @@ function goal(m) {
   const t = DATA.targets[m.target];
   return `${t.sets} x ${t.secs ? t.secs + " sec" : t.reps + " reps"}${m.side ? " each side" : ""}`;
 }
+// prerequisites, each with your best single set so far
+const bestSet = id => { const b = state.bests[id]; return b ? Math.max(b.one, b.three) : 0; };
+const reqs = id => Object.entries(DATA.moves[id].needs || {}).map(([move, n]) => ({ move, n, best: bestSet(move), met: bestSet(move) >= n }));
+// a move you've already ranked never locks again
+const locked = id => !rankOf(id) && reqs(id).some(q => !q.met);
 // what you'd really do for a move with today's gear: itself, a swap, or null to skip
-const doable = id => missing(DATA.moves[id]).length ? (DATA.moves[id].swap || []).find(x => !missing(DATA.moves[x]).length) || null : id;
+const doable = id => missing(DATA.moves[id]).length ? (DATA.moves[id].swap || []).find(x => !missing(DATA.moves[x]).length && !locked(x)) || null : id;
 const muscles = id => { const m = DATA.moves[id]; return DATA.muscles[m.muscle].name + (m.also ? `. Also works ${m.also.map(x => DATA.muscles[x].name.toLowerCase()).join(", ")}` : ""); };
 const missing = m => m.gear.filter(g => !state.gear[g]).map(g => DATA.gear[g].name);
 
@@ -577,9 +590,19 @@ const WHERE = {}, WEB = {}; // WHERE[move] = { branch and level (0 if not in a t
     WEB[mus] = { ids, at, h: 120 + rows * ROW };
   }
 }
+// Links arriving from other moves: one dot per requirement, in the color of the
+// region it comes from. Solid means met.
+function orbs(id, x) {
+  const q = reqs(id); if (!q.length) return "";
+  const lock = locked(id) ? `<g transform="translate(60 60)"><circle r="11" fill="#0d1411" stroke="#b9c6bd" stroke-width="1.5"/><path d="M-5 -1h10v7h-10zM-3 -1v-3a3 3 0 0 1 6 0v3" fill="none" stroke="#f6f4ea" stroke-width="1.8" stroke-linejoin="round"/></g>` : "";
+  return `<svg class="orbs" viewBox="0 0 80 80" aria-hidden="true">` + q.map((n, i) => {
+    const a = rad(-90 + (i - (q.length - 1) / 2) * 38), c = DATA.muscles[DATA.moves[n.move].muscle].color, at = d => `${(40 + d * Math.cos(a)).toFixed(1)} ${(40 + d * Math.sin(a)).toFixed(1)}`, [cx, cy] = at(38).split(" ");
+    return `<path d="M${at(26)}L${at(38)}" stroke="${c}" stroke-width="2"/><circle cx="${cx}" cy="${cy}" r="5" fill="${n.met ? c : "#0d1411"}" stroke="${c}" stroke-width="2.5"/>`;
+  }).join("") + lock + `</svg>`;
+}
 function drawTree() {
   const all = Object.keys(WHERE), todo = Object.keys(DATA.branches).filter(id => !state.branches[id].level), score = ids => ids.filter(m => rankOf(m)).length;
-  $("tree").innerHTML = `<h1>Skill Tree</h1><p class="soft">${score(all)} of ${all.length} moves ranked. Tap a move to learn it and log a set. Numbered moves are your workout path.</p>
+  $("tree").innerHTML = `<h1>Skill Tree</h1><p class="soft">${score(all)} of ${all.length} moves ranked. Tap a move to learn it and log a set. Numbered moves are your workout path. A padlock means a move needs strength from other moves first, and its dots fill in as you meet each one.</p>
     ${todo.length ? `<button class="big" data-test="${state.test ? state.test.id : todo[0]}">${state.test ? "Resume your placement test" : `Find my level: ${DATA.branches[todo[0]].name}`}</button>` : ""}
     <div class="jump">${Object.entries(DATA.muscles).map(([id, b]) => `<button data-jump="${id}" style="--c:${b.color}">${b.name}</button>`).join("")}</div>` +
     Object.entries(WEB).map(([bid, { ids, at, h }]) => {
@@ -593,7 +616,7 @@ function drawTree() {
         const ax = (px + 2 * mx + x) / 4, ay = (py + 2 * my + y) / 4, deg = Math.atan2(y - py, x - px) * 180 / Math.PI;
         lines += `<path d="M${px} ${py}Q${mx} ${my} ${x} ${y}" fill="none" stroke="${c}" stroke-width="${main ? 5 : 2}"${lit ? ` style="filter:drop-shadow(0 0 4px ${c})"` : ""}/><path d="M-5 -6L5 0L-5 6Z" transform="translate(${ax.toFixed(1)} ${ay.toFixed(1)}) rotate(${deg.toFixed(0)})" fill="${c}"/>`;
         const glow = r ? DATA.tiers[Math.floor((r - 1) / 3)].color : "transparent";
-        nodes += `<button class="node${main ? " main" : ""}${here ? " now" : ""}" data-open="${m}" style="left:${x / 3.75}%;top:${y}px;--g:${glow}" aria-label="${DATA.moves[m].name}, ${main ? DATA.branches[w.branch].name + " level " + w.level + (here ? ", your current level" : "") : "side skill"}, ${rankName(r)}">${svg("", badge(r, m))}<span>${DATA.moves[m].name.replace(/-/g, "\u2011")}</span>${main ? `<i>${w.level}</i>` : ""}</button>`;
+        nodes += `<button class="node${main ? " main" : ""}${locked(m) ? " locked" : ""}${here ? " now" : ""}" data-open="${m}" style="left:${x / 3.75}%;top:${y}px;--g:${glow}" aria-label="${DATA.moves[m].name}, ${main ? DATA.branches[w.branch].name + " level " + w.level + (here ? ", your current level" : "") : "side skill"}, ${locked(m) ? "locked, " + reqs(m).filter(q => q.met).length + " of " + reqs(m).length + " requirements met" : rankName(r)}">${svg("", badge(r, m))}${r ? "" : orbs(m, x)}<span>${DATA.moves[m].name.replace(/-/g, "\u2011")}</span>${main ? `<i>${w.level}</i>` : ""}</button>`;
       }
       return `<section class="web" id="web-${bid}" style="--c:${b.color};height:${h}px"><svg class="lines" viewBox="0 0 375 ${h}" preserveAspectRatio="none" aria-hidden="true">${lines}</svg>
         <div class="hub"><h2>${b.name}</h2><span>${score(ids)} of ${ids.length} ranked</span></div>${nodes}</section>`;
@@ -632,6 +655,13 @@ function drawGear() {
 let open = null; // what the sheet is showing: { id, sets, n }, where id is a move
 const easier = id => WHERE[id].from;
 const harder = id => { const kids = Object.keys(WHERE).filter(m => WHERE[m].from === id); return kids.find(m => WHERE[m].level) || kids[0] || ""; };
+function needsList(id) {
+  const q = reqs(id), opens = Object.keys(DATA.moves).filter(m => (DATA.moves[m].needs || {})[id]);
+  return (q.length ? `<h3 style="margin-top:18px">${locked(id) ? `Locked: ${q.filter(n => n.met).length} of ${q.length} requirements met` : "Unlocked"}</h3>
+    <p class="soft">${locked(id) ? "Meet all of these to unlock it. Best single set, strict reps only, no kipping." : "What it builds on:"}</p>
+    <ul class="req">${q.map(n => { const m = DATA.moves[n.move], mus = DATA.muscles[m.muscle]; return `<li><button data-open="${n.move}" class="${n.met ? "met" : ""}" style="--c:${mus.color}"><i>${n.met ? "&#10003;" : ""}</i><span><b>${m.name}: ${unit(n.move, n.n)}</b><span class="soft">${mus.name}. ${n.met ? "Done, your best is" : n.best ? "Not yet, your best is" : "Not yet, nothing logged"}${n.best ? " " + unit(n.move, n.best) : ""}</span></span></button></li>`; }).join("")}</ul>` : "") +
+    (opens.length ? `<p class="soft">Helps unlock: ${opens.map(m => `${DATA.moves[m].name} (${unit(id, DATA.moves[m].needs[id])})`).join(", ")}.</p>` : "");
+}
 function showSheet(keep) {
   const mid = open.id, { branch: id, level } = WHERE[mid], b = DATA.branches[id], st = state.branches[id] || {}, ids = level ? b.levels[level - 1] : [mid], m = DATA.moves[mid], gone = missing(m);
   const r = rankOf(mid), best = state.bests[mid], L = ladder(mid), box = document.querySelector(".scrolls"), at = keep ? box.scrollTop : 0;
@@ -645,13 +675,15 @@ function showSheet(keep) {
     <svg class="stage" viewBox="${view(mid)}" role="img" aria-label="Animated figure showing the ${m.name}"></svg>
     <ul>${m.cues.map(c => `<li>${c}</li>`).join("")}</ul>
     ${gone.length ? `<div class="note"><p><strong>Needs ${gone.join(" and ")}, which you've switched off.</strong> ${!level ? "" : doable(mid) ? `You'd do ${nameOf([doable(mid)])} instead.` : "Nothing you have is a safe match, so this move would be skipped."}</p>${doable(mid) ? `<button class="big quiet" data-open="${doable(mid)}">Show the stand-in</button>` : ""}</div>` : ""}
-    <div class="target">${rankName(r)}</div>
+    ${needsList(mid)}
+    ${locked(mid) ? "" : `<div class="target">${rankName(r)}</div>
     <p>${r < 15 ? `Next: ${rankName(r + 1)} at ${needs(mid, r + 1)}${m.side ? ", each side" : ""}.` : "Top rank. Nothing left to climb here."}</p>
     ${best ? `<p class="soft">Best: ${[best.one && unit(mid, best.one) + " in one set", best.three && `3 x ${best.three}`].filter(Boolean).join(", ")}</p>` : ""}
     <div class="log"><h3>Log a result</h3>
       <div class="pair"><button data-sets="1" aria-pressed="${open.sets === 1}">One set</button><button data-sets="3" aria-pressed="${open.sets === 3}">Same in all 3 sets</button></div>
       <div class="count" data-hold="${isHold(m) ? 1 : 0}"><button data-add="-1" aria-label="Less">&minus;</button><label><input id="count" type="number" inputmode="numeric" min="1" max="999" value="${open.n}"><span class="soft">${isHold(m) ? "seconds" : "reps"}${m.side ? " each side" : ""}</span></label><button data-add="1" aria-label="More">+</button></div>
       <button id="logit" class="big">Save result</button><p id="logmsg" role="status"></p></div>
+`}
     <h3 style="margin-top:22px">Rank ladder</h3>
     <div class="ladder">${DATA.tiers.map((t, i) => `<b style="color:${t.color}">${t.name}</b>` + STEPS.map((s, j) => { const k = i * 3 + j, th = L.three[k]; return `<span${k < r ? ` class="got" style="background:${t.color}"` : ""}><em>${s}</em>${L.one[k]}${isHold(m) ? "s" : ""}${th ? `<br>or 3x${th}` : ""}</span>`; }).join("")).join("")}</div>
     <h3 style="margin-top:22px">${level ? `${b.name} track, level ${level}` : "Side skill"}</h3><p>${how}</p>${level ? `<p class="soft">Target: ${ids.map(x => DATA.moves[x].name + ", " + goal(DATA.moves[x])).join(" + ")}.</p>` : ""}
@@ -665,18 +697,24 @@ function showSheet(keep) {
 function logResult() {
   const mid = open.id, n = Number($("count").value);
   if (!Number.isInteger(n) || n < 1 || n > 999) { $("logmsg").textContent = "Enter a whole number from 1 to 999."; return; }
+  if (locked(mid)) return;
+  const shut = Object.keys(DATA.moves).filter(locked);
   const before = rankOf(mid), b = state.bests[mid] || { one: 0, three: 0 }, k = open.sets === 3 ? "three" : "one", better = n > b[k];
   open.n = n;
   if (better) { state.bests[mid] = { ...b, [k]: n }; save(); }
   const after = rankOf(mid);
   showSheet(true);
   $("logmsg").textContent = better ? "Saved as your new best." : `Your best is still ${unit(mid, b[k])}${k === "three" ? " in all 3 sets" : ""}.`;
-  if (after > before) {
-    const c = DATA.tiers[Math.floor((after - 1) / 3)].color;
-    $("rankup").style.setProperty("--t", c);
-    $("rankup").innerHTML = `<div>${svg("huge", badge(after))}<p>Rank up</p><h1 id="rankName">${rankName(after)}</h1><h2>${DATA.moves[mid].name}</h2><p>${open.sets === 3 ? "3 x " + n + (isHold(DATA.moves[mid]) ? " sec" : " reps") : unit(mid, n) + " in one set"}</p><button id="onward" class="big">Keep going</button></div>`;
-    $("rankup").showModal();
-  }
+  celebrate(mid, before, after, open.sets === 3 ? "3 x " + n + (isHold(DATA.moves[mid]) ? " sec" : " reps") : unit(mid, n) + " in one set", shut.filter(m => !locked(m)));
+}
+function celebrate(mid, before, after, what, opened) {
+  if (after <= before && !opened.length) return;
+  const up = after > before, c = up ? DATA.tiers[Math.floor((after - 1) / 3)].color : DATA.muscles[DATA.moves[opened[0]].muscle].color, names = opened.map(m => DATA.moves[m].name).join(" and ");
+  $("rankup").style.setProperty("--t", c);
+  $("rankup").innerHTML = up
+    ? `<div>${svg("huge", badge(after))}<p>Rank up</p><h1 id="rankName">${rankName(after)}</h1><h2>${DATA.moves[mid].name}</h2><p>${what}</p>${names ? `<p><strong>Also unlocked: ${names}</strong></p>` : ""}<button id="onward" class="big">Keep going</button></div>`
+    : `<div>${svg("huge", badge(0, opened[0]))}<p>Unlocked</p><h1 id="rankName">${names}</h1><p>You've met every requirement.</p><button id="onward" class="big">Keep going</button></div>`;
+  $("rankup").showModal();
 }
 /* ===== PLACEMENT TEST =====
    Starts at level 3. Miss: go down one. Pass: stop there if the level above
