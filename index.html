@@ -155,7 +155,7 @@ nav [aria-current]{color:#17130a;background:var(--go)}
   <section id="gear" hidden></section>
 </main>
 <nav aria-label="Sections">
-  <button data-tab="tree">Tree</button><button data-tab="workout">Workout</button><button data-tab="moves">Moves</button><button data-tab="body">Body</button><button data-tab="gear">Gear</button>
+  <button data-tab="tree">Tree</button><button data-tab="workout">Workout</button><button data-tab="moves">Moves</button><button data-tab="body">Body</button><button data-tab="gear">Settings</button>
 </nav>
 <dialog id="sheet" aria-labelledby="sheetName"><div class="scrolls"></div>
   <div class="foot"><button id="down">Easier</button><button id="close" class="go">Close</button><button id="up">Harder</button></div>
@@ -1154,6 +1154,7 @@ const BODY = {
     armL: { name: "Left arm", side: "Left", at: [26, 80, 10] }, armR: { name: "Right arm", side: "Right", at: [74, 80, 10] }, foreL: { name: "Left forearm", side: "Left", at: [18, 109, 10] }, foreR: { name: "Right forearm", side: "Right", at: [82, 109, 10] }, wristL: { name: "Left wrist", side: "Left", at: [15, 127, 9] }, wristR: { name: "Right wrist", side: "Right", at: [85, 127, 9] },
     thighL: { name: "Left thigh", side: "Left", at: [40, 154, 11] }, thighR: { name: "Right thigh", side: "Right", at: [60, 154, 11] }, calfL: { name: "Left calf", side: "Left", at: [35, 206, 11] }, calfR: { name: "Right calf", side: "Right", at: [65, 206, 11] }, ankleL: { name: "Left ankle", side: "Left", at: [33, 230, 10] }, ankleR: { name: "Right ankle", side: "Right", at: [67, 230, 10] }
   },
+  sheet: { neck: "neck", shoulders: "shoulders", chest: "chest", "waist @ navel": "waist", "waist @ narrowest": "narrow", "hips @ widest": "hips", "arm (flexed)": "armL armR", forearm: "foreL foreR", wrist: "wristL wristR", thigh: "thighL thighR", calf: "calfL calfR", ankle: "ankleL ankleR" }, // spreadsheet headings, for imports
   order: ["neck", "shoulders", "armL", "armR", "chest", "narrow", "waist", "hips", "foreL", "foreR", "wristL", "wristR", "thighL", "thighR", "calfL", "calfR", "ankleL", "ankleR"], // left box, right box, down the screen
   groups: [["Arms", ["armL", "armR"]], ["Forearms", ["foreL", "foreR"]], ["Calves", ["calfL", "calfR"]], ["Chest", ["chest"]], ["Shoulders", ["shoulders"]], ["Waist at navel", ["waist"]], ["Narrow waist", ["narrow"]], ["Hips", ["hips"]], ["Thighs", ["thighL", "thighR"]], ["Neck", ["neck"]], ["Wrists", ["wristL", "wristR"]], ["Ankles", ["ankleL", "ankleR"]]]
 };
@@ -1503,7 +1504,7 @@ function drawHistory() {
    inside, and only replaces your data after a second tap. */
 const REMIND = 14; // days
 const framed = window.top !== window; // inside another site, where downloads are blocked
-let incoming = null, backMsg = "";
+let incoming = null, backMsg = "", sect = "gear"; // sect: which part of Settings is showing
 // The same history in plain words, so a person or another tool can use the file without this app
 function readable() {
   const nm = id => DATA.moves[id].name, on = d => localTime(Date.parse(d)).replace("T", " "), U = id => isHold(DATA.moves[id]) ? "seconds" : "reps";
@@ -1524,11 +1525,12 @@ const backupText = () => JSON.stringify({ app: "skill-tree", exported: new Date(
 const backupDue = () => (state.sessions.length > 0 || Object.keys(state.bests).length > 0) && Date.now() - Date.parse(state.backup || state.since) > REMIND * 864e5;
 const contents = s => `${s.sessions.length} ${s.sessions.length === 1 ? "workout" : "workouts"}, ${Object.keys(s.bests).length} ranked moves and ${s.weights.length} ${s.weights.length === 1 ? "weigh-in" : "weigh-ins"}${s.measures.length ? `, plus ${many2(s.measures.length, "day")} of measurements` : ""}`;
 function drawBackup() {
-  return `<h2 style="margin-top:32px" id="backup">Backup</h2><p>${state.backup ? `Last backup: ${shortDay(state.backup)}.` : "No backup yet."} Your data lives only on this phone, in this browser. The backup file restores everything here, and it also lists your workouts, weight, measurements and ranks in plain words, so you can share it with Claude.</p>${backMsg ? `<p role="status"><strong>${backMsg}</strong></p>` : ""}` +
+  return `<h2 style="margin-top:24px;scroll-margin-top:12px" id="backup">Backup</h2><p>${state.backup ? `Last backup: ${shortDay(state.backup)}.` : "No backup yet."} Your data lives only on this phone, in this browser. The backup file restores everything here, and it also lists your workouts, weight, measurements and ranks in plain words, so you can share it with Claude.</p>${backMsg ? `<p role="status"><strong>${backMsg}</strong></p>` : ""}` +
     (incoming ? `<div class="note"><p><strong>Replace everything here?</strong></p><p>The backup from ${shortDay(incoming.exported)} has ${contents(incoming.data)}.</p><p>What's here now: ${contents(state)}. It will be gone.</p><div class="pair"><button data-back2="cancel">Keep what's here</button><button class="go" data-back2="replace">Replace it</button></div></div>`
     : `${framed ? "" : `<button class="big" data-back2="file">Back up now</button>`}<button class="big${framed ? "" : " quiet"}" data-back2="copy">Copy backup as text</button>
-      <label class="big quiet pick">Restore from a file<input id="pickfile" type="file" accept=".json,application/json,text/plain"></label>
-      <label class="when"><span>Or paste a backup</span><textarea id="paste" rows="3" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea></label><button class="big quiet" data-back2="paste" style="margin-top:0">Restore pasted backup</button>`);
+      <label class="big quiet pick">Restore, replacing everything<input id="pickfile" type="file" accept=".json,application/json,text/plain"></label>
+      <label class="when"><span>Or paste a backup</span><textarea id="paste" rows="3" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea></label><button class="big quiet" data-back2="paste" style="margin-top:0">Restore pasted backup</button>`) +
+    (incoming ? "" : `<h2 style="margin-top:24px">Import</h2><p>Adds what's missing and never deletes anything. It takes your weight tracker spreadsheet, a weigh-in file, or an old backup for past workouts, weights and measurements.</p>${drawComing()}`);
 }
 function readBackup(text) { // returns { exported, data } or throws a message for the user
   let f; try { f = JSON.parse(text); } catch { throw "That isn't a complete Skill Tree backup. Nothing was changed."; }
@@ -1540,8 +1542,8 @@ function readBackup(text) { // returns { exported, data } or throws a message fo
   if (Array.isArray(s.sessions) && data.sessions.length !== s.sessions.length) throw "Part of that backup is damaged, so it wasn't used. Nothing was changed.";
   return { exported: isNaN(Date.parse(f.exported)) ? data.since : f.exported, data };
 }
-function offer(text) { if (/^\s*{\s*"app":\s*"skill-tree-weights"/.test(text)) return offerWeights(text); backMsg = ""; try { incoming = readBackup(text); } catch (e) { incoming = null; backMsg = typeof e === "string" ? e : "That backup couldn't be read. Nothing was changed."; } showBackup(); }
-function showBackup() { drawGear(); backMsg = ""; $("backup").scrollIntoView(); }
+function offer(text) { backMsg = ""; try { incoming = readBackup(text); } catch (e) { incoming = null; backMsg = typeof e === "string" ? e : "That backup couldn't be read. Nothing was changed."; } showBackup(); }
+function showBackup() { sect = "data"; drawGear(); backMsg = ""; $("backup").scrollIntoView(); }
 async function backupAct(act) {
   if (act === "paste") return offer($("paste").value);
   if (act === "cancel") { incoming = null; backMsg = "Nothing was changed."; }
@@ -1565,9 +1567,13 @@ async function backupAct(act) {
 }
 function drawGear() {
   const day = new Date(state.since).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
-  $("gear").innerHTML = `<h1>My gear</h1><p class="soft">Switch off anything you don't have today.</p>` +
-    Object.entries(DATA.gear).map(([id, g]) => `<button class="gear" role="switch" data-gear="${id}" aria-checked="${state.gear[id]}">${g.name}<i></i></button>`).join("") + `<div id="swaps">${swapList()}</div>` +
-    drawBackup() + `<h2 style="margin-top:32px">Saved data</h2><p>${canSave ? `Opened ${state.opens} ${state.opens === 1 ? "time" : "times"} since ${day}.` : "Saving is off."}</p><p class="soft">If that number goes back to 1, your phone cleared the app's data.</p><h2 style="margin-top:32px">App version</h2><p>This one is from ${new Date(document.lastModified).toLocaleString(undefined, { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" })}.</p><button class="big quiet" data-update="check">Check for an update</button><p id="upmsg" role="status"></p>`;
+  $("gear").innerHTML = `<h1>Settings</h1><div class="pair views">${[["gear", "My gear"], ["data", "Backup, import"], ["app", "App"]].map(([k, n]) => `<button data-sect="${k}" aria-pressed="${sect === k}">${n}</button>`).join("")}</div>` + {
+    gear: () => `<p class="soft">Switch off anything you don't have today.</p>` + Object.entries(DATA.gear).map(([id, g]) => `<button class="gear" role="switch" data-gear="${id}" aria-checked="${state.gear[id]}">${g.name}<i></i></button>`).join("") + `<div id="swaps">${swapList()}</div>`,
+    data: () => drawBackup(),
+    app: () => `<h2 style="margin-top:24px">Version</h2><p>This one is from ${new Date(document.lastModified).toLocaleString(undefined, { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" })}.</p><button class="big quiet" data-update="check">Check for an update</button><p id="upmsg" role="status"></p>
+      <h2 style="margin-top:24px">Workouts</h2>${restRow()}
+      <h2 style="margin-top:32px">Saved data</h2><p>${canSave ? `Opened ${state.opens} ${state.opens === 1 ? "time" : "times"} since ${day}.` : "Saving is off."}</p><p class="soft">If that number goes back to 1, your phone cleared the app's data.</p>`
+  }[sect]();
 }
 
 let open = null; // what the sheet is showing: { id, sets, n }, where id is a move
@@ -1823,13 +1829,7 @@ function drawWeigh() {
       <div class="count"><button data-add="-1" aria-label="Less">&minus;</button><label><input id="lb" data-in="lb" type="number" inputmode="decimal" step="0.1" min="50" max="700" placeholder="0"><span class="soft">pounds</span></label><button data-add="1" aria-label="More">+</button></div>
       ${dateBox()}<button class="big" data-body="weigh">Save weight</button><p id="lbmsg" role="status"></p></div>` +
     (w.length ? `<h2 class="track">Weigh-ins</h2><ul class="swaps">${[...w].reverse().slice(0, bodyShown).map(x => `<li class="undo"><span><b>${x.lb} lb</b><span class="soft">${longDay(x.on)}${x.est ? ", estimated" : ""}</span></span><span class="acts"><button class="text" data-body="edit" data-k="${ymd(x.on)}">Edit</button><button class="text" data-body="unweigh" data-k="${ymd(x.on)}">Delete</button></span></li>`).join("")}</ul>${w.length > bodyShown ? `<button class="big quiet" data-body="more">Show more</button>` : ""}` : "") +
-    `<details class="past"><summary><b>${goal ? `Goal weight: ${goal} lb` : "Set a goal weight"}</b></summary><label class="when"><span>Goal in pounds. Leave it empty for no goal</span><input id="goallb" type="number" inputmode="decimal" step="0.1" value="${goal || ""}"></label><button class="big" data-body="goal">Save goal</button><p id="goallbmsg" role="status"></p></details>` + drawComing();
-}
-function drawComing() {
-  if (!coming) return `<label class="big quiet pick">Import past weigh-ins<input id="pickbody" type="file" accept=".json,application/json,text/plain"></label>`;
-  const { add, same, clash } = coming, n = clash.length;
-  return `<div class="note" id="coming"><p><strong>${add.length ? `Add ${many2(add.length, "weigh-in")}?` : n ? `${many2(n, "day")} ${n > 1 ? "don't" : "doesn't"} match` : "Nothing new here"}</strong></p><p>${same ? `${many2(same, "day")} already match${same > 1 ? "" : "es"}. ` : ""}Your workouts, ranks and measurements aren't touched.</p>` +
-    (n ? `<p>${add.length ? `${many2(n, "day")} ${n > 1 ? "have" : "has"} a different weight on this phone:` : "Which weight is right?"}</p><ul class="swaps">${clash.slice(0, 12).map(x => `<li>${longDay(x.on)}: phone ${x.was}, file ${x.lb}</li>`).join("")}</ul>${n > 12 ? `<p>And ${n - 12} more.</p>` : ""}<div class="pair"><button class="go" data-body="bring" data-k="phone">${add.length ? "Add, keep" : "Keep"} the phone's</button><button data-body="bring" data-k="file">${add.length ? "Add, use" : "Use"} the file's</button></div>` : add.length ? `<button class="big" data-body="bring" data-k="phone">Add them</button>` : "") + `<button class="text" data-body="nobring">${add.length || n ? "Cancel" : "OK"}</button></div>`;
+    `<details class="past"><summary><b>${goal ? `Goal weight: ${goal} lb` : "Set a goal weight"}</b></summary><label class="when"><span>Goal in pounds. Leave it empty for no goal</span><input id="goallb" type="number" inputmode="decimal" step="0.1" value="${goal || ""}"></label><button class="big" data-body="goal">Save goal</button><p id="goallbmsg" role="status"></p></details><label class="big quiet pick">Import past weigh-ins<input id="pickbody" type="file"></label><p class="soft">All imports and backups live in Settings.</p>`;
 }
 const many2 = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
 function drawTape() {
@@ -1855,18 +1855,96 @@ function drawComp() {
       <div class="pair"><label class="when"><span>Feet</span><input id="hft" type="number" inputmode="numeric" value="${P.height ? Math.floor(P.height / 12) : ""}"></label><label class="when"><span>Inches</span><input id="hin" type="number" inputmode="decimal" step="0.25" value="${P.height ? r2(P.height % 12) : ""}"></label></div>
       <button class="big" data-body="details">Save</button><p id="detmsg" role="status"></p></details>`;
 }
-function readWeights(text) { // compares a weigh-in file with this phone, day by day
-  let f; try { f = JSON.parse(text); } catch { throw "That file couldn't be read. Nothing was changed."; }
-  if (obj(f).app === "skill-tree") throw "That's a full backup. Restore it at the bottom of Gear. Nothing was changed.";
-  if (obj(f).app !== "skill-tree-weights" || !Array.isArray(f.weighIns) || !f.weighIns.length || f.weighIns.some(x => typeof obj(x).date !== "string" || !goodDay(x.date) || !goodWeight(x.lb))) throw "That isn't a weigh-in file for this app. Nothing was changed.";
-  const add = [], clash = []; let same = 0;
-  for (const x of new Map(f.weighIns.map(x => [x.date, x])).values()) {
-    const have = onDay(state.weights, x.date), row = { on: new Date(x.date + "T12:00").toISOString(), lb: r1(x.lb), ...(x.est === true ? { est: true } : {}) };
-    if (!have) add.push(row); else if (have.lb === row.lb) same++; else clash.push({ ...row, was: have.lb });
+/* Importing only ever adds. A file can be a weigh-in list, a Skill Tree backup, or a spreadsheet
+   with the column names in BODY.sheet. A day that already has a different number is asked about. */
+async function unzip(buf) { // the files inside a spreadsheet: name -> function that reads it
+  const d = new DataView(buf), u = new Uint8Array(buf), files = {}; let e = buf.byteLength - 22;
+  while (e >= 0 && d.getUint32(e, true) !== 0x06054b50) e--;
+  if (e < 0) throw 0;
+  for (let i = 0, p = d.getUint32(e + 16, true); i < d.getUint16(e + 10, true); i++) {
+    const how = d.getUint16(p + 10, true), size = d.getUint32(p + 20, true), n = d.getUint16(p + 28, true), at = d.getUint32(p + 42, true), from = at + 30 + d.getUint16(at + 26, true) + d.getUint16(at + 28, true), raw = u.subarray(from, from + size);
+    files[new TextDecoder().decode(u.subarray(p + 46, p + 46 + n))] = () => new Response(how ? new Blob([raw]).stream().pipeThrough(new DecompressionStream("deflate-raw")) : raw).text();
+    p += 46 + n + d.getUint16(p + 30, true) + d.getUint16(p + 32, true);
   }
-  return { add: add.sort(byDate), same, clash: clash.sort(byDate) };
+  return files;
 }
-function offerWeights(text) { bodyView = "weigh"; coming = null; try { coming = readWeights(text); } catch (e) { bodyMsg = typeof e === "string" ? e : "That file couldn't be read. Nothing was changed."; } showTab("body"); bodyMsg = ""; if (coming) $("coming").scrollIntoView({ block: "center" }); }
+async function readSheet(buf) { // the rows under every heading row that starts with a date column
+  const files = await unzip(buf), xml = async f => new DOMParser().parseFromString(files[f] ? await files[f]() : "<x/>", "text/xml"), all = (x, t) => [...x.getElementsByTagNameNS("*", t)], text = x => all(x, "t").map(t => t.textContent).join("");
+  const words = all(await xml("xl/sharedStrings.xml"), "si").map(text), rel = Object.fromEntries(all(await xml("xl/_rels/workbook.xml.rels"), "Relationship").map(r => [r.getAttribute("Id"), r.getAttribute("Target").replace(/^\/?(xl\/)?/, "xl/")])), src = { weights: [], measures: [] };
+  for (const sh of all(await xml("xl/workbook.xml"), "sheet")) {
+    if (!["daily log", "measurements"].includes(sh.getAttribute("name").trim().toLowerCase())) continue;
+    let head = null;
+    for (const row of all(await xml(rel[sh.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "id")]), "row")) {
+      const c = {}; for (const x of all(row, "c")) { const v = all(x, "v")[0], t = x.getAttribute("t"), val = t === "s" ? words[+v.textContent] : t === "inlineStr" ? text(x) : v ? v.textContent : ""; if (val) c[x.getAttribute("r").replace(/\d/g, "")] = val; }
+      if (!head) { if (Object.values(c).some(v => v.trim() === "Date")) head = Object.fromEntries(Object.entries(c).map(([k, v]) => [k, v.trim().toLowerCase()])); continue; }
+      const r = {}; for (const k in c) if (head[k]) r[head[k]] = c[k];
+      if (!(+r.date > 30000)) continue;
+      const date = new Date(Math.round((Math.floor(+r.date) - 25569) * 864e5)).toISOString().slice(0, 10), lb = r1(+r["weight (lbs)"]), m = { date, vals: {}, both: {} };
+      if (goodWeight(lb)) src.weights.push({ date, lb, est: /est\.? weight|estimated/i.test(r.notes || "") });
+      for (const [col, k] of Object.entries(BODY.sheet)) if (goodInch(+r[col])) for (const x of words2(k)) m[words2(k).length > 1 ? "both" : "vals"][x] = r2(+r[col]);
+      if (Object.keys(m.vals).length || Object.keys(m.both).length) src.measures.push(m);
+    }
+  }
+  return src;
+}
+const words2 = k => k.split(" ");
+function readJson(t) {
+  let f; try { f = JSON.parse(t); } catch { throw "That file couldn't be read. Nothing was changed."; }
+  if (obj(f).app === "skill-tree") {
+    const d = readBackup(t).data;
+    return { weights: d.weights.map(x => ({ ...x, date: ymd(x.on) })), measures: d.measures.map(({ on, ...vals }) => ({ date: ymd(on), vals, both: {} })), sessions: d.sessions, bests: d.bests, slow: d.slow, fast: d.fast };
+  }
+  if (obj(f).app !== "skill-tree-weights" || !Array.isArray(f.weighIns) || !f.weighIns.length || f.weighIns.some(x => typeof obj(x).date !== "string" || !goodDay(x.date) || !goodWeight(x.lb))) throw "That isn't a file this app knows. Nothing was changed.";
+  return { weights: f.weighIns.map(x => ({ date: x.date, lb: r1(x.lb), est: x.est === true })), measures: [] };
+}
+function comparing(src, both) { // what a file would change here
+  const out = { weights: [], tape: [], clash: [], same: 0, sessions: [], bests: [] }, today = ymd(Date.now()), last = a => [...new Map(a.map(x => [x.date, x])).values()].filter(x => x.date <= today).sort((a, b) => a.date < b.date ? -1 : 1);
+  for (const x of last([...src.weights].reverse())) { // the daily log comes first in a sheet, and wins over a weight typed beside a measurement
+    const have = onDay(state.weights, x.date);
+    if (!have) out.weights.push(x); else if (have.lb === x.lb) out.same++; else out.clash.push({ ...x, was: have.lb, name: "Weight" });
+  }
+  for (const x of last(src.measures)) {
+    const have = onDay(state.measures, x.date) || {}, pair = k => k.slice(0, -1), vals = { ...x.vals };
+    if (both) for (const k in x.both) if (!have[pair(k) + "L"] && !have[pair(k) + "R"]) vals[k] = x.both[k];
+    for (const k in vals) { const y = { date: x.date, k, v: vals[k] }; if (!have[k]) out.tape.push(y); else if (have[k] === y.v) out.same++; else out.clash.push({ ...y, was: have[k], name: BODY.parts[k].name }); }
+  }
+  out.sessions = (src.sessions || []).filter(x => !state.sessions.some(y => y.start === x.start));
+  for (const id in src.bests || {}) for (const k of ["one", "three"]) if (src.bests[id][k] > (obj(state.bests[id])[k] || 0)) out.bests.push([id, k, src.bests[id][k]]);
+  return out;
+}
+let both = true;
+async function pickImport(file) {
+  coming = null; both = true; backMsg = "";
+  try {
+    if (file.size > 2e7) throw "That file is too big. Nothing was changed.";
+    const buf = await file.arrayBuffer(), zip = new Uint8Array(buf.slice(0, 2)).join() === "80,75";
+    if (zip) { try { coming = await readSheet(buf); } catch { throw "That spreadsheet couldn't be read. Nothing was changed."; } if (!coming.weights.length && !coming.measures.length) { coming = null; throw "No weights or measurements found. The sheet needs tabs named Daily Log or Measurements. Nothing was changed."; } }
+    else coming = readJson(new TextDecoder().decode(buf));
+  } catch (e) { backMsg = typeof e === "string" ? e : "That file couldn't be read. Nothing was changed."; }
+  sect = "data"; showTab("gear"); backMsg = ""; if (coming) $("coming").scrollIntoView({ block: "center" });
+}
+function drawComing() {
+  if (!coming) return `<label class="big pick">Import a file<input id="pickany" type="file"></label>`;
+  const c = comparing(coming, both), n = c.clash.length, days = new Set(c.tape.map(x => x.date)).size, list = [c.weights.length && many2(c.weights.length, "weigh-in"), days && `${many2(days, "day")} of measurements`, c.sessions.length && many2(c.sessions.length, "workout"), c.bests.length && `better results on ${many2(new Set(c.bests.map(b => b[0])).size, "move")}`].filter(Boolean), adds = list.length > 0;
+  return `<div class="note" id="coming"><p><strong>${adds ? `Add ${list.length > 1 ? list.slice(0, -1).join(", ") + " and " + list[list.length - 1] : list[0]}?` : n ? `${many2(n, "number")} ${n > 1 ? "don't" : "doesn't"} match` : "Nothing new here"}</strong></p><p>${c.same ? `${many2(c.same, "number")} already match${c.same > 1 ? "" : "es"}. ` : ""}Nothing you have gets deleted.</p>` +
+    (comparing(coming, true).tape.some(x => /[LR]$/.test(x.k)) && coming.measures.some(m => Object.keys(m.both).length) ? `<p>Your sheet has one number for arm, forearm, thigh and calf, with no left or right.</p><div class="pair"><button data-bring="both" aria-pressed="${both}">Use it for both sides</button><button data-bring="skip" aria-pressed="${!both}">Leave those out</button></div>` : "") +
+    (n ? `<p>${adds ? `${many2(n, "number")} ${n > 1 ? "are" : "is"} different on this phone:` : "Which is right?"}</p><ul class="swaps">${c.clash.slice(0, 12).map(x => `<li>${longDay(x.date + "T12:00")}, ${x.name.toLowerCase()}: phone ${x.was}, file ${x.lb || x.v}</li>`).join("")}</ul>${n > 12 ? `<p>And ${n - 12} more.</p>` : ""}<div class="pair"><button class="go" data-bring="phone">${adds ? "Add, keep" : "Keep"} the phone's</button><button data-bring="file">${adds ? "Add, use" : "Use"} the file's</button></div>` : adds ? `<button class="big" data-bring="phone">Add them</button>` : "") + `<button class="text" data-bring="no">${adds || n ? "Cancel" : "OK"}</button></div>`;
+}
+function bring(act) {
+  if (act === "both" || act === "skip") { both = act === "both"; drawGear(); return; }
+  if (act === "phone" || act === "file") {
+    const c = comparing(coming, both);
+    for (const x of [...c.weights, ...c.tape, ...(act === "file" ? c.clash : [])]) {
+      if (x.lb) { putWeight(x.date, x.lb, x.est); continue; }
+      let m = onDay(state.measures, x.date); if (!m) state.measures.push(m = { on: onFor(x.date) }); m[x.k] = x.v;
+    }
+    state.measures.sort(byDate); state.sessions.push(...c.sessions); state.sessions.sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
+    for (const [id, k, v] of c.bests) raise(id, k, v);
+    for (const k of ["slow", "fast"]) for (const id in coming[k] || {}) state[k][id] = Math.max(state[k][id] || 0, coming[k][id]);
+    save(); backMsg = `Imported.${c.clash.length ? act === "file" ? " Used the file's numbers where they differed." : " Kept the phone's numbers where they differed." : ""}`;
+  }
+  coming = null; showBackup();
+}
 
 function putWeight(day, lb, est) {
   state.weights = state.weights.filter(x => ymd(x.on) !== day); state.weights.push({ on: onFor(day), lb, ...(est ? { est } : {}) }); state.weights.sort(byDate);
@@ -1882,7 +1960,6 @@ function bodyAct(act, b) {
   if (act === "more") bodyShown += 30;
   if (act === "sex") { document.querySelectorAll("#sex button").forEach(x => x.setAttribute("aria-pressed", x === b)); return; }
   if (act === "edit") { bodyDay = k; typed = {}; $("body").innerHTML = ""; drawBody(); (bodyView === "weigh" ? $("lb").closest(".log") : $("bday").parentNode).scrollIntoView(); return; }
-  if (act === "nobring") coming = null;
   if (["weigh", "tape"].includes(act) && !goodDay(day)) { $(act === "weigh" ? "lbmsg" : "tapemsg").textContent = "Pick today or a past date."; return; }
   if (act === "weigh") {
     const lb = r1(Number($("lb").value)), near = state.weights.filter(x => ymd(x.on) !== day && Math.abs(dayNo(x.on) - dayNo(onFor(day))) < 30).pop();
@@ -1916,10 +1993,6 @@ function bodyAct(act, b) {
     const on = document.querySelector("#sex [aria-pressed=true]"), h = Number($("hft").value) * 12 + Number($("hin").value);
     if (!on || $("hft").value === "" || !goodHeight(h) || Number($("hin").value) >= 12) { $("detmsg").textContent = !on ? "Pick male or female. The formula is different for each." : "Enter your height, like 5 feet 9 inches."; return; }
     state.profile.sex = on.dataset.k; state.profile.height = r2(h); return done("Saved.");
-  }
-  if (act === "bring") {
-    const { add, clash } = coming; for (const x of k === "file" ? [...add, ...clash] : add) putWeight(ymd(x.on), x.lb, x.est);
-    coming = null; return done(`${add.length ? `Added ${many2(add.length, "weigh-in")}.` : ""}${clash.length ? ` ${k === "file" ? "Used the file's" : "Kept the phone's"} weight for ${many2(clash.length, "day")}.` : ""}`.trim());
   }
   drawBody();
 }
@@ -2599,7 +2672,9 @@ document.addEventListener("click", ev => {
     state.sessions.splice(+b.dataset.drop, 1); save(); drawWorkout();
   }
   else if (b.dataset.back2) backupAct(b.dataset.back2);
-  else if (b.dataset.gotobackup) { showTab("gear"); $("backup").scrollIntoView(); }
+  else if (b.dataset.gotobackup) { sect = "data"; showTab("gear"); $("backup").scrollIntoView(); }
+  else if (b.dataset.sect) { sect = b.dataset.sect; drawGear(); scrollTo(0, 0); }
+  else if (b.dataset.bring) bring(b.dataset.bring);
   else if (b.dataset.body) bodyAct(b.dataset.body, b);
   else if (b.dataset.share) { const id = open.id; state.load[id] = Math.min(150, Math.max(1, share(id) + +b.dataset.share)); if (state.load[id] === DATA.load[id]) delete state.load[id]; save(); $("share").textContent = share(id) + "%"; if ($("lbs")) $("lbs").textContent = lbs(weight() * share(id) / 100); }
   else if (b.dataset.week) { state[b.dataset.week] = new Date().toISOString(); save(); drawWorkout(); }
@@ -2623,7 +2698,7 @@ for (const d of ["sheet", "test"]) $(d).addEventListener("close", () => { stopCl
 
 document.addEventListener("change", async ev => { if (ev.target.id === "pickfile" && ev.target.files[0]) { const f = ev.target.files[0]; if (f.size > 2e7) { backMsg = "That file is too big to be a backup."; showBackup(); } else offer(await f.text()); } });
 document.addEventListener("change", async ev => {
-  if (ev.target.id === "pickbody" && ev.target.files[0]) { const f = ev.target.files[0]; offerWeights(f.size > 2e6 ? "" : await f.text()); }
+  if (["pickbody", "pickany"].includes(ev.target.id) && ev.target.files[0]) pickImport(ev.target.files[0]);
   if (ev.target.id === "bday") { stash(); bodyDay = ev.target.value === ymd(Date.now()) ? "" : ev.target.value || "none"; fillDay(); } // the date box itself is never redrawn, so the picker stays open
 });
 document.addEventListener("focusin", ev => { const k = ev.target.dataset && ev.target.dataset.in; if (BODY.parts[k]) $("dude").innerHTML = bodyFigure(k); });

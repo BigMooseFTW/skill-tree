@@ -20,7 +20,7 @@ A personal calisthenics tracker in one file, `index.html`. No frameworks, build 
 - `recipes` say what to train for 23 goals. The training numbers come from `research/training-rules.js`, which marks what is sourced and what is a guess.
 - Data is saved in the browser's localStorage under `skilltree.save`, with a version number. It stays on that device, in that browser.
 - The Body tab keeps `weights`, `measures` (inches, one entry a day) and `profile` (sex, height, goal weight). Every entry has a date you can change. `BODY` in the script sets the measuring boxes. Body fat is the Navy tape formula, using that day's weigh-in or else the 7-day average.
-- "Import past weigh-ins" reads `{"app":"skill-tree-weights","weighIns":[{"date":"2026-01-31","lb":150}]}`. It adds new days, skips matching ones and asks about days that differ. Never commit such a file.
+- Settings > Backup, import reads three kinds of file: a spreadsheet with tabs named Daily Log and Measurements (headings in `BODY.sheet`), `{"app":"skill-tree-weights","weighIns":[{"date":"2026-01-31","lb":150}]}`, or a full backup. It adds what is missing by date, skips what matches and asks about differences. Never commit such a file.
 - A slow set is the normal move with the Slow pace. `merged` lists slow moves that used to be separate; old saves and backups turn into slow sets when they load. `needsSlow` is a lock that asks for slow reps.
 - Each muscle on the tree folds. `tree` in the save lists the ones left open.
 - The app compares itself with its own address when it opens or comes back, and offers "Update now" if the page there is different. No version number to bump.
