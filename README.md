@@ -25,6 +25,7 @@ A personal calisthenics tracker in one file, `index.html`. No frameworks, build 
 - A slow set is the normal move with the Slow pace. `merged` lists slow moves that used to be separate; old saves and backups turn into slow sets when they load. `needsSlow` is a lock that asks for slow reps.
 - Each muscle on the tree folds. `tree` in the save lists the ones left open.
 - The app compares itself with its own address when it opens or comes back, and offers "Update now" if the page there is different. No version number to bump.
+- Each move graphs its own dated results: workout sets plus `marks`, which are results logged outside a workout. Body > Strength shows a move next to body weight over the same days.
 - To add a move: give it an entry in `DATA.moves` and a drawing in `FIGURES`, then run `node tools/layout.js` to tidy the tree.
 - `RARITY` holds the Top X% for each rank. Most of it is extrapolated; `research/rarity.js` lists the sources. Redo it if a rank ladder changes.
 - `research/moves-library.js` is the researched source for the side skills, with where each number came from.

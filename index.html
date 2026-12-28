@@ -128,12 +128,12 @@ dialog::backdrop{background:#000b}
 .tape label{display:block;background:var(--panel);border:2px solid transparent;border-radius:14px;padding:8px;min-height:66px;cursor:text}.tape label:focus-within{border-color:var(--go)}.tape label span{display:block;font-size:13.5px;font-weight:600;line-height:1.2;white-space:nowrap}
 .tape input{width:100%;border:0;padding:0;background:none;color:inherit;font:800 26px/1.2 var(--head);outline:0;appearance:textfield;-moz-appearance:textfield}.tape input::-webkit-inner-spin-button{display:none}.tape input::placeholder{color:#8d9b92;opacity:1}
 .plot{display:block;width:100%;touch-action:pan-y;cursor:crosshair}.plot text{font:12px system-ui;fill:#b9c6bd}.read{margin:12px 0 4px}.keys{display:flex;gap:16px;font-size:15px;color:var(--soft)}.keys i{display:inline-block;width:16px;height:4px;border-radius:2px;margin-right:6px;vertical-align:4px}.keys .dot{width:7px;height:7px;border-radius:50%;background:#8d9b92;vertical-align:2px}
-.acts{display:flex!important;gap:18px}.stats li{gap:12px}.fig{flex:none;font:800 28px/1 var(--head);white-space:nowrap}.stats .soft{font-size:15px}.stats li:first-child{border:0}.pair .when{flex:1}.pair .go{background:var(--go);color:#17130a}.when input[type=date]{appearance:none;-webkit-appearance:none;text-align:left}
+.views button{font-size:15px;padding:4px}.acts{display:flex!important;gap:18px}.stats li{gap:12px}.fig{flex:none;font:800 28px/1 var(--head);white-space:nowrap}.stats .soft{font-size:15px}.stats li:first-child{border:0}.pair .when{flex:1}.pair .go{background:var(--go);color:#17130a}.when input[type=date]{appearance:none;-webkit-appearance:none;text-align:left}
 .rest-set{display:flex;align-items:center;gap:10px;margin-top:14px}.rest-set span{flex:1}.rest-set b{font:800 24px/1 var(--head);min-width:54px;text-align:center}
 .rest-set span span{display:block;font-size:15px}.undo{display:flex;justify-content:space-between;align-items:center}
 .pick{display:flex;align-items:center;justify-content:center;cursor:pointer;position:relative}.pick input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}.pick:focus-within{outline:3px solid var(--go)}
 .when textarea{width:100%;margin:4px 0 8px;padding:10px;border:2px solid var(--line);border-radius:12px;background:#0d1411;color:inherit;font:16px system-ui}
-.when span{display:block;font-weight:600;margin-top:10px}.when input{width:100%;min-height:56px;margin:4px 0 12px;padding:0 12px;border:2px solid var(--line);border-radius:12px;background:#0d1411;color:inherit;font:600 18px system-ui}
+.when span{display:block;font-weight:600;margin-top:10px}.when select,.when input{width:100%;min-height:56px;margin:4px 0 12px;padding:0 12px;border:2px solid var(--line);border-radius:12px;background:#0d1411;color:inherit;font:600 18px system-ui}
 .rest-set button{flex:none;width:52px;height:52px;border-radius:12px;background:#2a3831;font-size:26px;font-weight:700}
 .dock{position:fixed;z-index:1;inset:auto 0 calc(66px + env(safe-area-inset-bottom));max-width:560px;margin:auto;padding:10px 16px 12px;background:#18221d;border-top:1px solid #2c3a33;border-radius:18px 18px 0 0}
 .dock .count{margin:0 0 8px}.dock .pair button{min-height:58px;font-size:18px}.dock p{margin:0 0 6px}.dock p:empty{display:none}
@@ -1161,7 +1161,7 @@ const BODY = {
   order: ["neck", "shoulders", "armL", "armR", "chest", "narrow", "waist", "hips", "foreL", "foreR", "wristL", "wristR", "thighL", "thighR", "calfL", "calfR", "ankleL", "ankleR"], // left box, right box, down the screen
   groups: [["Arms", ["armL", "armR"]], ["Forearms", ["foreL", "foreR"]], ["Calves", ["calfL", "calfR"]], ["Chest", ["chest"]], ["Shoulders", ["shoulders"]], ["Waist at navel", ["waist"]], ["Narrow waist", ["narrow"]], ["Hips", ["hips"]], ["Thighs", ["thighL", "thighR"]], ["Neck", ["neck"]], ["Wrists", ["wristL", "wristR"]], ["Ankles", ["ankleL", "ankleR"]]]
 };
-function fresh() { return { v: VERSION, since: new Date().toISOString(), opens: 0, gear: {}, branches: {}, bests: {}, rest: 60, hurt: {}, day: null, sessions: [], weights: [], load: {}, fights: [], backup: "", badges: {}, medals: {}, goal: null, goals: [], tree: ["chest"], measures: [], profile: {}, short: false, fast: {}, slow: {}, skipMax: "", skipEasy: "", seenMax: "" }; }
+function fresh() { return { v: VERSION, since: new Date().toISOString(), opens: 0, gear: {}, branches: {}, bests: {}, rest: 60, hurt: {}, day: null, sessions: [], weights: [], load: {}, fights: [], backup: "", badges: {}, medals: {}, goal: null, goals: [], tree: ["chest"], marks: [], measures: [], profile: {}, short: false, fast: {}, slow: {}, skipMax: "", skipEasy: "", seenMax: "" }; }
 const goodWeight = n => typeof n === "number" && n >= 50 && n <= 700;
 const goodInch = n => typeof n === "number" && n >= 3 && n <= 100, goodHeight = n => typeof n === "number" && n >= 36 && n <= 96;
 const tidyGoal = g => { g = obj(g); return DATA.moves[g.id] && [1, 3, 5].includes(g.sets) && Number.isInteger(g.n) && g.n > 0 && g.n < 1000 && !isNaN(Date.parse(g.start)) && !isNaN(Date.parse(g.end)) ? { id: g.id, sets: g.sets, n: g.n, from: Number.isInteger(g.from) && g.from >= 0 ? g.from : 0, start: g.start, end: g.end, done: isNaN(Date.parse(g.done)) ? "" : g.done } : null; };
@@ -1214,6 +1214,8 @@ function tidy(s) { // fill in anything missing, so new moves or gear never break
   out.load = {}; for (const id in obj(s.load)) if (DATA.load[id] && Number.isInteger(s.load[id]) && s.load[id] >= 1 && s.load[id] <= 150) out.load[id] = s.load[id];
   out.fast = {}; for (const id in obj(s.fast)) if (DATA.moves[id] && num(s.fast[id])) out.fast[id] = s.fast[id];
   out.tree = Array.isArray(s.tree) ? Object.keys(DATA.muscles).filter(m => s.tree.includes(m)) : ["chest"]; // muscles unfolded on the Tree tab
+  // marks: results logged outside a workout, with their date
+  out.marks = (Array.isArray(s.marks) ? s.marks : []).filter(x => when(obj(x).on) && DATA.moves[x.id] && num(x.n)).map(x => ({ on: x.on, id: x.id, n: x.n, sets: x.sets === 3 ? 3 : 1 })).sort(byDate);
   out.slow = {}; for (const id in obj(s.slow)) if (DATA.moves[id] && num(s.slow[id])) out.slow[id] = s.slow[id];
   out.goal = tidyGoal(s.goal); out.goals = (Array.isArray(s.goals) ? s.goals : []).map(tidyGoal).filter(Boolean); out.short = s.short === true;
   out.badges = {}; for (const id in obj(s.badges)) if (DATA.badges[id] && when(s.badges[id])) out.badges[id] = s.badges[id];
@@ -1535,6 +1537,7 @@ function readable() {
     ranks: Object.entries(state.bests).filter(([id]) => rankOf(id)).map(([id, b]) => ({ move: nm(id), muscle: DATA.muscles[DATA.moves[id].muscle].name, rank: rankName(rankOf(id)), bestSet: bestSet(id), bestInAll3Sets: b.three || null, unit: U(id) })),
     explosiveBests: Object.entries(state.fast).map(([id, n]) => ({ move: nm(id), reps: n })),
     slowBests: Object.keys(state.bests).filter(id => canSlow(id) && slowBest(id)).map(id => ({ move: nm(id), reps: slowBest(id) })),
+    resultsOutsideWorkouts: state.marks.map(x => ({ date: ymd(x.on), move: nm(x.id), result: x.n, sets: x.sets, unit: U(x.id) })),
     workouts: state.sessions.map(x => ({ start: on(x.start), end: on(x.end), bodyWeightLb: x.lb || null, estimatedLoadLb: Math.round(loadOf(x)) || null, ...(x.max ? { maxDay: x.max } : {}), ...(x.easy ? { easyWeek: true } : {}), moves: x.items.map(it => ({ track: DATA.branches[it.track].name, level: it.level, move: nm(it.id || it.for), ...(it.id !== it.for ? { plannedMove: nm(it.for) } : {}), sets: it.sets, plannedSets: it.left, unit: U(it.id || it.for), ...(it.sets.length ? {} : { skipped: true }), ...(it.hurt ? { stoppedForPain: true } : {}), ...(it.vary ? { sideSkillForVariety: true } : {}), ...(it.goal ? { towardMonthlyGoal: true } : {}), ...(it.test ? { maxTest: true, ...(toFail(it.id) ? { toFailure: true } : {}) } : {}), ...(it.tempo ? { tempoMax: it.tempo === "slowest" ? "slowest single rep, in seconds" : "most reps at 10 seconds up" } : {}), ...(it.warm ? { warmUp: it.warm.map(w => ({ move: nm(w.id), amount: w.n, unit: U(w.id) })) } : {}), ...(it.drop ? { switchedToEasier: true } : {}), ...((it.plus || []).some(Boolean) ? { easierFinish: { move: nm(it.with), perSet: it.plus } } : {}), ...(it.easy ? { light: true } : {}), ...(it.band ? { extraSetsWithBand: true } : {}), ...(it.pace ? { pace: DATA.pace[it.pace].name.toLowerCase() } : {}), ...(it.paced ? { usedPacer: true } : {}), ...(it.quick ? { rushed: true } : {}) })) })),
     weighIns: state.weights.map(x => ({ "Date": ymd(x.on), "Weight (lbs)": x.lb, ...(x.est ? { "Notes": "est weight" } : {}) })),
     measurements: state.measures.map(m => { const c = comp(m), mid = (a, b) => m[a] && m[b] ? r2((m[a] + m[b]) / 2) : m[a] || m[b] || null; return { "Date": ymd(m.on), "Weight (lbs)": (onDay(state.weights, ymd(m.on)) || {}).lb || null, "Neck": m.neck || null, "Waist @ Navel": m.waist || null, "Waist @ Narrowest": m.narrow || null, "Hips @ Widest": m.hips || null, "Chest": m.chest || null, "Arm (flexed)": mid("armL", "armR"), "Forearm": mid("foreL", "foreR"), "Thigh": mid("thighL", "thighR"), "Calf": mid("calfL", "calfR"), eachBox: Object.fromEntries(BODY.order.filter(k => m[k]).map(k => [BODY.parts[k].name, m[k]])), ...(c ? { "Navy Body Fat %": r1(c.bf), "Lean Mass (lbs)": r1(c.lean), "FFMI": r1(c.ffmi), "Adj. FFMI": r1(c.adj) } : {}) }; }),
@@ -1634,6 +1637,7 @@ function showSheet(keep) {
       <div class="count" data-hold="${isHold(m) ? 1 : 0}"><button data-add="-1" aria-label="Less">&minus;</button><label><input id="count" type="number" inputmode="numeric" min="1" max="999" value="${open.n}"><span class="soft">${isHold(m) ? "seconds" : "reps"}${m.side ? " each side" : ""}</span></label><button data-add="1" aria-label="More">+</button></div>
       <button id="logit" class="big">Save result</button><p id="logmsg" role="status"></p></div>
 `}
+    ${locked(mid) ? "" : progressCard(mid)}
     ${goalForm(mid)}
     ${loadRow(mid)}
     <h3 style="margin-top:22px">Rank ladder</h3>
@@ -1660,7 +1664,7 @@ function logResult() {
   const slowUp = open.sets === 8 && n > slowBest(mid); if (slowUp) { state.slow[mid] = n; save(); }
   const before = rankOf(mid), b = state.bests[mid] || { one: 0, three: 0 }, k = open.sets === 3 ? "three" : "one", better = n > b[k];
   open.n = n;
-  if (better) { raise(mid, k, n); save(); }
+  state.marks.push({ on: new Date().toISOString(), id: mid, n, sets: k === "three" ? 3 : 1 }); if (better) raise(mid, k, n); save();
   const after = rankOf(mid);
   showSheet(true);
   $("logmsg").textContent = open.sets === 8 ? slowUp ? `Saved. Slow best: ${n}.` : `Your slow best is still ${slowBest(mid)}.` : better ? "Saved as your new best." : `Your best is still ${unit(mid, b[k])}${k === "three" ? " in all 3 sets" : ""}.`;
@@ -1782,24 +1786,24 @@ const ffmiWord = n => BODY.ffmi.filter(x => n >= x[state.profile.sex === "female
 
 /* Line graph. lines: [{ name, color, pts: [{ on, v }] }], dots: [{ on, v, est }]. Tap or drag to read a day */
 const plots = {};
-function plot(id, { lines = [], dots = [], goal = 0, wide, unit, label }) {
+function plot(id, { lines = [], dots = [], goal = 0, goalName = "Goal", wide, whole, from, to, unit, label }) {
   const all = [...lines.flatMap(l => l.pts), ...dots], W = 340, H = 200, L = 38, R = 8, T = 10, B = 24;
   if (!all.length) return "";
-  const days = all.map(p => dayNo(p.on)), d0 = Math.min(...days), d1 = Math.max(...days, d0 + 1);
+  const days = all.map(p => dayNo(p.on)), one = !from && Math.min(...days) === Math.max(...days), d0 = from || Math.min(...days) - (one ? 1 : 0), d1 = to || Math.max(...days) + (one ? 1 : 0); // a single day sits in the middle
   let lo = Math.min(...all.map(p => p.v)), hi = Math.max(...all.map(p => p.v));
   const near = goal && (wide || goal > lo - Math.max(8, hi - lo) * .6 && goal < hi + Math.max(8, hi - lo) * .6); const off = goal && !near ? goal < lo ? "below" : "above" : ""; if (near) { lo = Math.min(lo, goal); hi = Math.max(hi, goal); }
-  const step = [.1, .2, .5, 1, 2, 5, 10, 20, 50, 100].find(s => Math.max(hi - lo, .2) / s <= 4) || 200;
-  lo = Math.floor(lo / step + 1e-9) * step; hi = Math.ceil(hi / step - 1e-9) * step; if (hi - lo < step) { lo -= step; hi += step; }
+  const step = [.1, .2, .5, 1, 2, 5, 10, 20, 50, 100].find(s => (!whole || s >= 1) && Math.max(hi - lo, .2) / s <= 4) || 200;
+  lo = Math.floor(lo / step + 1e-9) * step; hi = Math.ceil(hi / step - 1e-9) * step; if (hi - lo < step) { lo -= step; hi += step; } if (whole && lo < 0) lo = 0;
   const x = on => L + (dayNo(on) - d0) / (d1 - d0) * (W - L - R), y = v => T + (hi - v) / (hi - lo) * (H - T - B), t = (px, py, s, a = "end") => `<text x="${px}" y="${py}" text-anchor="${a}">${s}</text>`;
   let s = ""; for (let v = lo; v <= hi + step / 2; v += step) s += `<path d="M${L} ${y(v).toFixed(1)}H${W - R}" stroke="#2c3a33"/>` + t(L - 6, y(v) + 4, step < 1 ? v.toFixed(1) : Math.round(v));
   const spot = d => new Date(d * 864e5).toLocaleDateString(undefined, { timeZone: "UTC", month: "short", day: "numeric", ...(d1 - d0 > 330 ? { year: "2-digit" } : {}) });
-  s += t(L, H - 5, spot(d0), "start") + (new Set(days).size > 1 ? t(W - R, H - 5, spot(d1)) : "");
-  if (near) s += `<path d="M${L} ${y(goal).toFixed(1)}H${W - R}" stroke="#b9c6bd" stroke-dasharray="5 5"/>` + t(W - R, y(goal) + (y(goal) > H - B - 16 ? -6 : 15), `Goal ${goal}`);
+  s += one ? t((L + W - R) / 2, H - 5, spot(days[0]), "middle") : t(L, H - 5, spot(d0), "start") + t(W - R, H - 5, spot(d1));
+  if (near) s += `<path d="M${L} ${y(goal).toFixed(1)}H${W - R}" stroke="#b9c6bd" stroke-dasharray="5 5"/>` + t(W - R, y(goal) + (y(goal) > H - B - 16 ? -6 : 15), `${goalName} ${goal}`);
   s += dots.map(p => `<circle cx="${x(p.on).toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="3" ${p.est ? 'fill="none" stroke="#8d9b92"' : 'fill="#8d9b92"'}/>`).join("");
   for (const l of lines) s += `<polyline points="${l.pts.map(p => `${x(p.on).toFixed(1)},${y(p.v).toFixed(1)}`).join(" ")}" fill="none" stroke="${l.color}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>` + (l.pts.length < 13 ? l.pts.map(p => `<circle cx="${x(p.on).toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="4" fill="${l.color}" stroke="#0f1713" stroke-width="1.5"/>`).join("") : "");
   const at = [...new Map(all.map(p => [ymd(p.on), p.on]).sort()).values()].map(on => {
     const d = ymd(on), f = p => p && ymd(p.on) === d, dot = dots.find(f), said = lines.map(l => [l, l.pts.find(f)]).filter(a => a[1]);
-    return { x: x(on), text: `<b>${longDay(on)}</b> ${[...(dot ? [`${dot.v} ${unit}${dot.est ? " (estimated)" : ""}`] : []), ...said.map(([l, p]) => `${l.name ? l.name + " " : ""}${r2(p.v).toFixed(unit === "in" ? 2 : 1).replace(/(\.\d)0$/, "$1")}${dot ? "" : " " + unit}`)].join(", ")}` };
+    return { x: x(on), text: `<b>${longDay(on)}</b> ${[...(dot ? [`${dot.v} ${unit}${dot.est ? " (estimated)" : ""}`] : []), ...said.map(([l, p]) => `${l.name ? l.name + " " : ""}${r2(p.v).toFixed(whole ? 0 : unit === "in" ? 2 : 1).replace(/(\.\d)0$/, "$1")}${dot ? "" : " " + unit}`)].join(", ")}` };
   });
   plots[id] = at;
   return `<p class="read" id="read-${id}" role="status">${at[at.length - 1].text}</p><svg class="plot" data-plot="${id}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${label}">${s}<path class="cursor" d="M${at[at.length - 1].x.toFixed(1)} ${T}V${H - B}" stroke="#f6f4ea" stroke-width="1" opacity=".5"/></svg>` +
@@ -1809,6 +1813,37 @@ function readPlot(ev) {
   const g = ev.target.closest && ev.target.closest(".plot"); if (!g || ev.type === "pointermove" && ev.pointerType === "mouse" && !g.matches(":hover")) return;
   const box = g.getBoundingClientRect(), px = (ev.clientX - box.left) / box.width * 340, at = plots[g.dataset.plot], p = at.reduce((a, b) => Math.abs(b.x - px) < Math.abs(a.x - px) ? b : a);
   $("read-" + g.dataset.plot).innerHTML = p.text; const c = g.querySelector(".cursor"); c.setAttribute("d", c.getAttribute("d").replace(/^M[\d.]+/, "M" + p.x.toFixed(1)));
+}
+
+// Every dated result of one move, a day at a time: { on, best, total }. Slow sets count, bands, tempo and explosive don't
+function moveDays(id) {
+  const days = {}, add = (on, sets) => { const d = days[ymd(on)] = days[ymd(on)] || { on, best: 0, total: 0 }; d.best = Math.max(d.best, ...sets); d.total += sets.reduce((a, b) => a + b, 0); };
+  for (const s of [...state.sessions, ...(state.day ? [state.day] : [])]) for (const x of s.items) if (x.id === id && x.sets.length && !kindOf(x)) add(s.start, x.sets);
+  for (const x of state.marks) if (x.id === id) add(x.on, Array(x.sets).fill(x.n));
+  return Object.values(days).sort(byDate);
+}
+let progKey = "best", strongId = "";
+function progressCard(id) {
+  const P = moveDays(id), hold = isHold(DATA.moves[id]), old = bestSet(id), r = rankOf(id), next = r < 15 ? ladder(id).one[r] : 0; if (!P.length && !old) return "";
+  const top = Math.max(0, ...P.map(p => p.best)), first = P[0], last = P[P.length - 1], gain = P.length > 1 ? last[progKey] - first[progKey] : 0, u = hold ? "sec" : "reps";
+  return `<div class="log" id="progress"><h3>Progress</h3>${old > top ? `<p class="soft">Your best, ${unit(id, old)}, was logged before the app kept dates.</p>` : ""}` + (P.length ? `<div class="pair spans"><button data-prog="best" aria-pressed="${progKey === "best"}">Best set</button><button data-prog="total" aria-pressed="${progKey === "total"}">${hold ? "Total seconds" : "Total reps"}</button></div>
+    ${plot("move", { whole: true, unit: u, goal: progKey === "best" && next > top ? next : 0, goalName: "Next rank", wide: next <= Math.max(top * 2, 12), label: `${DATA.moves[id].name}, ${progKey === "best" ? "best set" : "total"} over time`, lines: [{ name: "", color: "#ffd24a", pts: P.map(p => ({ on: p.on, v: p[progKey] })) }] }).replace(/<p class="soft">Your goal,.*?<\/p>/, "")}
+    <p class="soft">${P.length > 1 ? `${gain ? `${gain > 0 ? "Up" : "Down"} ${Math.abs(gain)} ${u}` : "Same as"} ${gain ? "since" : ""} ${longDay(first.on)}.` : "One day so far. The line starts with your next one."}</p>` : `<p class="soft">Your graph starts with the next result you log.</p>`) + `</div>`;
+}
+// Strongest single rep a set suggests (Epley), from the share of body weight the move lifts. Only fair for sets of 15 or fewer
+const estMax = (id, reps, lb) => DATA.load[id] && !isHold(DATA.moves[id]) && reps <= 15 && lb ? share(id) / 100 * lb * (1 + reps / 30) : 0;
+const weightOn = on => { const same = onDay(state.weights, ymd(on)); if (same) return same.lb; const d = dayNo(on), near = state.weights.filter(x => Math.abs(dayNo(x.on) - d) <= 14).sort((a, b) => Math.abs(dayNo(a.on) - d) - Math.abs(dayNo(b.on) - d))[0]; return avg7(d) || (near ? near.lb : 0); };
+function drawStrong() {
+  const count = Object.fromEntries(Object.keys(DATA.moves).map(m => [m, moveDays(m).length])), ids = Object.keys(count).filter(m => count[m]).sort((a, b) => count[b] - count[a] || !!DATA.load[b] - !!DATA.load[a]);
+  if (!ids.length) return `<div class="log"><p>Log a workout or a result, and this shows how it moves with your body weight.</p></div>`;
+  const id = ids.includes(strongId) ? strongId : ids[0], P = moveDays(id), first = P[0], last = P[P.length - 1], u = isHold(DATA.moves[id]) ? "sec" : "reps", w0 = weightOn(first.on), w1 = weightOn(last.on);
+  const from = dayNo(first.on), to = dayNo(last.on), W = state.weights.filter(x => dayNo(x.on) >= from && dayNo(x.on) <= to), up = last.best - first.best, lb = w0 && w1 ? r1(w1 - w0) : 0, e0 = estMax(id, first.best, w0), e1 = estMax(id, last.best, w1);
+  const word = (d, unit) => d ? `${d > 0 ? "up" : "down"} ${Math.abs(d)} ${unit}` : "the same";
+  return `<label class="when"><span>Move</span><select id="strong">${ids.map(m => `<option value="${m}"${m === id ? " selected" : ""}>${DATA.moves[m].name}</option>`).join("")}</select></label>
+    ${P.length > 1 ? `<div class="log"><p class="target" style="font-size:26px">Best set ${word(up, u)}</p><p>${w0 && w1 ? `Body weight ${word(lb, "lb")}, ${longDay(first.on)} to ${longDay(last.on)}.` : "Add weigh-ins around these days to compare with your body weight."}</p>
+      ${e0 && e1 ? `<p><strong>Estimated one-rep strength: ${Math.round(e0)} lb to ${Math.round(e1)} lb.</strong> ${lb < 0 ? e1 >= e0 * .98 ? "You're losing weight and keeping your strength." : up > 0 ? "The extra reps come from being lighter more than from being stronger." : "Down a little over these days, which is common on a cut." : "Counts the weight you're lifting, not only the reps."}</p>` : ""}</div>` : `<div class="log"><p>One day logged so far, ${unit(id, last.best)}${w1 ? ` at ${w1 % 1 ? w1.toFixed(1) : w1} lb` : ""}. The comparison starts with your next one.</p></div>`}
+    <div class="log"><h3>Best set</h3>${plot("strong", { whole: true, unit: u, label: `${DATA.moves[id].name}, best set over time`, lines: [{ name: "", color: "#ffd24a", pts: P.map(p => ({ on: p.on, v: p.best })) }] })}
+    ${W.length && to > from ? `<h3 style="margin-top:18px">Body weight</h3>${plot("strongw", { unit: "lb", from, to, label: "Body weight over the same days", lines: [{ name: "7-day average", color: "#3987e5", pts: W.map(x => ({ on: x.on, v: avg7(dayNo(x.on)) })) }] })}` : ""}</div>`;
 }
 
 // The stick figure from the how-tos, facing you, with a tape around the part you're entering
@@ -1838,7 +1873,7 @@ const stash = () => document.querySelectorAll("#body [data-in]").forEach(i => { 
 const dateBox = () => `<label class="when"><span>Date</span><input id="bday" type="date" max="${ymd(Date.now())}" value="${theDay()}"></label>`;
 function drawBody() {
   stash();
-  $("body").innerHTML = `<h1>Body</h1><div class="pair views">${[["weigh", "Weight"], ["tape", "Measure"], ["comp", "Body fat, FFMI"]].map(([k, n]) => `<button data-body="view" data-k="${k}" aria-pressed="${bodyView === k}">${n}</button>`).join("")}</div>${bodyMsg ? `<p role="status"><strong>${bodyMsg}</strong></p>` : ""}` + { weigh: drawWeigh, tape: drawTape, comp: drawComp }[bodyView]();
+  $("body").innerHTML = `<h1>Body</h1><div class="pair views">${[["weigh", "Weight"], ["tape", "Measure"], ["comp", "Body fat, FFMI"], ["strong", "Strength"]].map(([k, n]) => `<button data-body="view" data-k="${k}" aria-pressed="${bodyView === k}">${n}</button>`).join("")}</div>${bodyMsg ? `<p role="status"><strong>${bodyMsg}</strong></p>` : ""}` + { weigh: drawWeigh, tape: drawTape, comp: drawComp, strong: drawStrong }[bodyView]();
   fillDay();
 }
 function drawWeigh() {
@@ -1913,7 +1948,7 @@ function readJson(t) {
   let f; try { f = JSON.parse(t); } catch { throw "That file couldn't be read. Nothing was changed."; }
   if (obj(f).app === "skill-tree") {
     const d = readBackup(t).data;
-    return { weights: d.weights.map(x => ({ ...x, date: ymd(x.on) })), measures: d.measures.map(({ on, ...vals }) => ({ date: ymd(on), vals, both: {} })), sessions: d.sessions, bests: d.bests, slow: d.slow, fast: d.fast };
+    return { weights: d.weights.map(x => ({ ...x, date: ymd(x.on) })), measures: d.measures.map(({ on, ...vals }) => ({ date: ymd(on), vals, both: {} })), sessions: d.sessions, bests: d.bests, slow: d.slow, fast: d.fast, marks: d.marks };
   }
   if (obj(f).app !== "skill-tree-weights" || !Array.isArray(f.weighIns) || !f.weighIns.length || f.weighIns.some(x => typeof obj(x).date !== "string" || !goodDay(x.date) || !goodWeight(x.lb))) throw "That isn't a file this app knows. Nothing was changed.";
   return { weights: f.weighIns.map(x => ({ date: x.date, lb: r1(x.lb), est: x.est === true })), measures: [] };
@@ -1960,6 +1995,7 @@ function bring(act) {
       let m = onDay(state.measures, x.date); if (!m) state.measures.push(m = { on: onFor(x.date) }); m[x.k] = x.v;
     }
     state.measures.sort(byDate); state.sessions.push(...c.sessions); state.sessions.sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
+    state.marks.push(...(coming.marks || []).filter(x => !state.marks.some(y => y.on === x.on && y.id === x.id))); state.marks.sort(byDate);
     for (const [id, k, v] of c.bests) raise(id, k, v);
     for (const k of ["slow", "fast"]) for (const id in coming[k] || {}) state[k][id] = Math.max(state[k][id] || 0, coming[k][id]);
     save(); backMsg = `Imported.${c.clash.length ? act === "file" ? " Used the file's numbers where they differed." : " Kept the phone's numbers where they differed." : ""}`;
@@ -2433,7 +2469,7 @@ function drawWarmup(w) {
     <p><strong>${unit(w.id, w.n)}${M.side ? " each side" : ""}, easy.</strong> No rest needed between these. They don't count toward ranks or levels.</p>
     <button class="figure" data-open="${w.id}" aria-label="How to do it"><svg class="stage" viewBox="${view(w.id)}" aria-hidden="true"></svg></button>
     <ul class="rows warm">${D.prep.map((x, i) => `<li${i === D.prepAt ? ` aria-current="step"` : ""}><button data-open="${x.id}"><i>${i < D.prepAt ? "&#10003;" : i + 1}</i><span>${unit(x.id, x.n)}${DATA.moves[x.id].side ? " each side" : ""}, ${DATA.moves[x.id].name}</span></button></li>`).join("")}</ul>
-    <div class="dock"><p><strong>Warm-up ${D.prepAt + 1} of ${D.prep.length}:</strong> ${unit(w.id, w.n)}, ${M.name}</p><div class="pair" style="margin:0"><button class="log1" data-live="warmskipall">Skip warm-up</button><button class="log1 go" data-live="warmed">Done</button></div></div>`;
+    <div class="dock"><p><strong>Warm-up ${D.prepAt + 1} of ${D.prep.length}:</strong> ${unit(w.id, w.n)}, ${M.name}</p><div class="pair" style="margin:0"><button class="log1" data-live="warmskipall">Skip all</button><button class="log1 go" data-live="warmed">Done</button></div></div>`;
   const stage = document.querySelector("#workout .stage"); if (!document.querySelector("dialog[open]")) play(stage, w.id);
 }
 function drawLive() {
@@ -2655,7 +2691,7 @@ function testAct(act) {
     if (act === "done") {
       const n = Number($("tcount").value);
       if ($("tcount").value === "" || !Number.isInteger(n) || n < 0 || n > 999) { $("tmsg").textContent = "Enter a whole number from 0 to 999."; return; }
-      if (n) raise(mid, "one", n);
+      if (n) { raise(mid, "one", n); state.marks.push({ on: new Date().toISOString(), id: mid, n, sets: 1 }); }
       pass = n >= markOf(DATA.moves[mid]);
     }
     if (pass && T.pick < b.levels[T.level - 1].length - 1) T.pick++;
@@ -2720,6 +2756,7 @@ document.addEventListener("click", ev => {
   }
   else if (b.dataset.back2) backupAct(b.dataset.back2);
   else if (b.dataset.gotobackup) { sect = "data"; showTab("gear"); $("backup").scrollIntoView(); }
+  else if (b.dataset.prog) { progKey = b.dataset.prog; showSheet(true); }
   else if (b.dataset.sect) { sect = b.dataset.sect; drawGear(); scrollTo(0, 0); }
   else if (b.dataset.bring) bring(b.dataset.bring);
   else if (b.dataset.body) bodyAct(b.dataset.body, b);
@@ -2736,7 +2773,7 @@ document.addEventListener("click", ev => {
   else if (b.id === "onward") $("rankup").close();
   else if (b.id === "wipe") {
     if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = "Tap again to clear it"; return; }
-    delete state.bests[open.id]; delete state.slow[open.id]; if (state.day) delete state.day.was[open.id]; save(); showSheet();
+    delete state.bests[open.id]; delete state.slow[open.id]; state.marks = state.marks.filter(x => x.id !== open.id); if (state.day) delete state.day.was[open.id]; save(); showSheet();
   }
   else if (b.id === "close") $("sheet").close();
   else if (b.id === "up" || b.id === "down") { open = { id: (b.id === "up" ? harder : easier)(open.id) }; showSheet(); }
@@ -2746,6 +2783,7 @@ for (const d of ["sheet", "test"]) $(d).addEventListener("close", () => { stopCl
 document.addEventListener("change", async ev => { if (ev.target.id === "pickfile" && ev.target.files[0]) { const f = ev.target.files[0]; if (f.size > 2e7) { backMsg = "That file is too big to be a backup."; showBackup(); } else offer(await f.text()); } });
 document.addEventListener("change", async ev => {
   if (["pickbody", "pickany"].includes(ev.target.id) && ev.target.files[0]) pickImport(ev.target.files[0]);
+  if (ev.target.id === "strong") { strongId = ev.target.value; drawBody(); }
   if (ev.target.id === "bday") { stash(); bodyDay = ev.target.value === ymd(Date.now()) ? "" : ev.target.value || "none"; fillDay(); } // the date box itself is never redrawn, so the picker stays open
 });
 document.addEventListener("focusin", ev => { const k = ev.target.dataset && ev.target.dataset.in; if (BODY.parts[k]) $("dude").innerHTML = bodyFigure(k); });
