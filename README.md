@@ -7,11 +7,11 @@ A personal calisthenics tracker in one file, `index.html`. No frameworks, build 
 - Edit moves, targets, rank ladders and gear in the `DATA` object at the top of the script. The drawings are in `FIGURES`, keyed by the same move ids.
 - Moves are grouped twice: `muscles` for the tree, `branches` for the five tracks that make up each full-body workout.
 - Complex side skills stay locked until every entry in their `needs` is met. Entries can come from any muscle.
-- Ranks and levels are separate. A rank comes from your best result on one move: a single set, or the same number in all 3 sets. The next move opens after hitting the target in 2 separate sessions. You then build the current move further (`build`) before moving up, or move up after `moveOn` more sessions.
+- Ranks and levels are separate. A rank comes from your best result on one move: a single set, or the same number in all 3 sets. The next move opens after hitting the target in 2 separate sessions. You then build the current move to its `exits` number in 2 sessions before moving up, or move up after its cap in training weeks.
 - The count toward the next level is worked out from saved workouts. Only the real move with all 3 sets counts, never a stand-in. Stepping back is only ever a suggestion.
 - Open the app from a web address. Opened straight from a file, Chrome sometimes lost saved data on a quick reload (seen in testing).
-- Every third session a track swaps its main move for a side skill of similar difficulty (`rotate`). A monthly goal adds sets toward one move, or toward what a locked move needs.
-- `build`, `moveOn`, `rotate` and `goal` are first guesses.
+- Every third session a track swaps its main move for a similar one (`adjacent`, `rotate`). A monthly goal adds sets toward one move, or toward what a locked move needs.
+- `recipes` say what to train for 23 goals. The training numbers come from `research/training-rules.js`, which marks what is sourced and what is a guess.
 - Data is saved in the browser's localStorage under `skilltree.save`, with a version number. It stays on that device, in that browser.
 - To add a move: give it an entry in `DATA.moves` and a drawing in `FIGURES`, then run `node tools/layout.js` to tidy the tree.
 - `RARITY` holds the Top X% for each rank. Most of it is extrapolated; `research/rarity.js` lists the sources. Redo it if a rank ladder changes.

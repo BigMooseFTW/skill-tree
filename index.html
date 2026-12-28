@@ -279,15 +279,80 @@ const DATA = {
   fight: { hours: 24, tracks: ["legs", "core"] },
   // Levels: sessions at target needed to open the next one. A session is "tough" when your
   // best set is under this share of the target; that many in a row brings up a step-back offer.
-  // PLACEHOLDERS until the training research is merged: build, moveOn, rotate, goal.
+  // The training plan below comes from research/training-rules.js, which lists sources and guesses.
   rules: { sessions: 2, tough: 0.5, toughInARow: 2 },
-  // Once the next move is open you first build the current one to this in all 3 sets...
-  build: { reps: 15, hold: 45, heavy: 8, skill: 15, volume: 30, grip: 45, lever: 8, feat: 5 },
-  // ...or move on anyway after this many more sessions, so nobody sits on one level.
-  moveOn: 6,
-  // Every so many sessions a track swaps its main move for a side skill within this much difficulty
-  rotate: { every: 3, within: 1 },
-  goal: { days: 30, ready: 0.3 }, // ready: share of the goal you need before training the goal move every time
+  // Moving up: [exit, cap]. Hit "exit" in all 3 sets in 2 sessions, or stay "cap" training
+  // weeks with the next move open, and you move up.
+  exits: { "push-wall": [10, 3], "push-raised": [12, 4], "push-floor": [15, 8], "push-feetup": [12, 6], "push-trx": [15, 8], "row-tall": [10, 3], "row-lean": [12, 4], "row-low": [15, 8], "pull-lower": [6, 6], "pull-up": [8, 12], "wall-sit": [45, 3], "squat-trx": [15, 4], "split-squat": [12, 6], "split-trx": [12, 8], "one-leg": [12, 8], "dead-bug": [10, 3], "plank": [45, 4], "side-plank": [40, 5], "knee-raise": [12, 6], "leg-raise": [12, 8], "curl-tall": [12, 4], "calf-two": [15, 3], "triceps": [12, 6], "calf-slow": [15, 4], "curl-lean": [12, 6], "calf-one": [15, 6], "dead-hang": [40, 6], "calf-one-slow": [15, 8], "chin-up": [8, 12], "towel-hang": [40, 10] },
+  exitsByTarget: { reps: [12, 6], volume: [25, 4], hold: [45, 5], grip: [45, 6], heavy: [8, 8], skill: [20, 8], lever: [10, 10], feat: [5, 10] }, // for moves not listed above
+  goalExtraWeeks: 4, // a goal that needs the move can hold you on it this much past the cap
+  // Every third session a track does one of these instead. The same one all block, so it improves too.
+  rotate: { every: 3, blockWeeks: 4 },
+  adjacent: {
+    "push-wall": "push-close push-knee",
+    "push-raised": "push-knee trx-press push-close-raised",
+    "push-floor": "push-slow push-stagger push-wide push-narrow trx-press",
+    "push-feetup": "push-trxfeet push-slow push-narrow pike trx-fly",
+    "push-trx": "push-trxfeet trx-fly push-feetup push-narrow pike-feetup",
+    "row-tall": "prone-pull scap-pull",
+    "row-lean": "face-pull scap-pull y-raise",
+    "row-low": "row-wide pull-trx face-pull",
+    "pull-lower": "row-feetup pull-trx top-hold pull-jump",
+    "pull-up": "row-feetup row-archer top-hold chin-up pull-lower",
+    "wall-sit": "squat-body squat-box",
+    "squat-trx": "squat-body lunge glute-bridge",
+    "split-squat": "lunge step-up squat-slow hinge-trx one-bridge",
+    "split-trx": "step-up sissy-trx squat-side ham-curl shrimp-easy",
+    "one-leg": "shrimp-easy one-leg-box split-trx ham-curl sissy-trx",
+    "dead-bug": "bird-dog plank-knee reverse-crunch",
+    "plank": "shoulder-tap leg-lift climber",
+    "side-plank": "side-dip trx-anti hollow",
+    "knee-raise": "hollow trx-tuck knee-twist hollow-rock",
+    "leg-raise": "trx-tuck v-up hang-l l-one body-saw",
+    "curl-tall": "curl-hammer",
+    "calf-two": "calf-lean calf-step-two shin-raise",
+    "triceps": "tri-tall push-close-raised tri-knee",
+    "calf-slow": "calf-step-two calf-lower bent-calf shin-raise",
+    "curl-lean": "curl-hammer curl-slow curl-hold curl-reverse",
+    "calf-one": "calf-lower step-calf calf-hold shin-one",
+    "dead-hang": "hang-assist towel-wring curl-reverse",
+    "calf-one-slow": "step-calf calf-pause calf-hold bent-calf",
+    "chin-up": "chin-lower bent-hang curl-low pull-up",
+    "towel-hang": "towel-mix finger-hang hang-switch wrist-push"
+  },
+  // Monthly goal: a realistic month is best x gain, or at least best + least
+  goal: { days: 30, gain: 1.25, least: {reps: 2, volume: 4, heavy: 1, feat: 1, hold: 5, grip: 5, skill: 3, lever: 1}, weeklySets: 20, longest: 55,
+    work: [ // takes turns. share is of your best single set
+      { name: "Strength", use: "controlled", sets: 3, share: 0.75, rest: 120 },
+      { name: "Control", use: "controlled", sets: 3, share: 0.75, rest: 120 }, // becomes speed work once pace is built
+      { name: "Volume", use: "support", sets: 4, share: 0.5, rest: 60 }
+    ], bigSets: [0.5, 0.6, 0.7] }, // 5-set goals: share by week
+  // What to train for a goal. base: { move: [sets, amount] } comes before the goal move itself
+  recipes: {
+    "l-pull": { base: {"pull-up": [3, 8], "l-sit": [3, 10], "leg-raise": [3, 10]}, controlled: "pull-up top-hold", fast: "pull-up", support: "l-tuck l-one hang-l scap-pull" },
+    "pull-up": { base: {"pull-lower": [3, 5], "dead-hang": [1, 30]}, controlled: "pull-lower pull-up", fast: "row-low pull-up", support: "scap-pull top-hold row-feetup" },
+    "chin-up": { base: {"chin-lower": [3, 5], "dead-hang": [1, 30]}, controlled: "chin-lower chin-up", fast: "row-low chin-up", support: "bent-hang curl-low" },
+    "push-floor": { base: {"push-raised": [3, 12]}, controlled: "push-floor", fast: "push-raised", support: "push-raised push-knee plank" },
+    "push-trx": { base: {"push-floor": [3, 15], "plank": [3, 45]}, controlled: "push-trx push-slow", fast: "push-floor", support: "trx-press push-feetup trx-plank" },
+    "push-clap": { base: {"push-slow": [3, 10], "push-floor": [3, 15]}, controlled: "push-slow", fast: "push-raised push-floor push-clap", support: "push-narrow scap-push" },
+    "one-arm-push": { base: {"push-floor": [3, 20], "side-plank": [3, 40]}, controlled: "push-archer one-arm-raised", fast: "push-floor", support: "push-narrow trx-one-press side-plank" },
+    "muscle-up": { base: {"pull-up": [3, 8], "bar-dip": [3, 5]}, controlled: "muscle-lower pull-high", fast: "pull-up pull-high", support: "bar-dip row-feetup" },
+    "pull-high": { base: {"pull-up": [3, 6]}, controlled: "pull-up top-hold", fast: "pull-up", support: "row-feetup row-archer" },
+    "tuck-lever": { base: {"pull-up": [3, 6], "hollow": [3, 30]}, controlled: "tuck-lever scap-pull", fast: "row-low", support: "hollow leg-raise row-low" },
+    "front-lever": { base: {"adv-lever": [3, 10], "pull-up": [3, 8]}, controlled: "one-leg-lever straddle-lever lever-row", fast: "pull-up", support: "leg-raise hollow" },
+    "human-flag": { base: {"pull-up": [3, 8], "side-plank": [3, 45], "pike": [3, 8]}, controlled: "flag-tuck side-star", fast: "pull-up", support: "pike dead-hang leg-raise" },
+    "wall-hs": { base: {"push-floor": [3, 12], "plank": [3, 45]}, controlled: "pike wall-walk", fast: "push-floor", support: "wall-slide scap-push hollow" },
+    "free-hs": { base: {"wall-hs": [3, 20]}, controlled: "wall-hs free-hs", fast: "", support: "hollow hs-tap pike" },
+    "hspu": { base: {"pike": [3, 8], "wall-hs": [3, 20]}, controlled: "hspu-lower pike-feetup", fast: "push-floor", support: "pike tri-press wall-hs" },
+    "tuck-planche": { base: {"push-floor": [3, 15], "lean-hold": [3, 15]}, controlled: "lean-hold frog", fast: "push-floor", support: "lean-push scap-push hollow" },
+    "l-sit": { base: {"knee-raise": [3, 10]}, controlled: "l-tuck l-one", fast: "", support: "leg-lift hang-l scap-push" },
+    "toes-bar": { base: {"leg-raise": [3, 8], "dead-hang": [1, 30]}, controlled: "leg-raise", fast: "", support: "hang-l v-up scap-pull" },
+    "dragon-flag": { base: {"hollow": [3, 40], "leg-lift": [3, 12]}, controlled: "dragon-tuck", fast: "", support: "hollow-rock body-saw" },
+    "pistol": { base: {"one-leg": [3, 10], "split-squat": [3, 12]}, controlled: "one-leg one-leg-box", fast: "split-squat", support: "step-up l-tuck calf-one" },
+    "nordic": { base: {"ham-curl": [3, 12]}, controlled: "ham-slide nordic-lower", fast: "glute-bridge", support: "ham-one hinge" },
+    "step-calf": { base: {"calf-one": [3, 12]}, controlled: "calf-one-slow calf-one", fast: "calf-one", support: "calf-hold shin-one" },
+    "towel-pull": { base: {"pull-up": [3, 6], "towel-hang": [3, 20]}, controlled: "pull-up towel-hang", fast: "pull-up", support: "finger-hang curl-reverse" }
+  },
   // Difficulty, 1 (first day) to 10 (years away). Used to pick moves of a similar level.
   diff: {
     1: "push-wall row-tall wall-sit squat-trx dead-bug curl-tall calf-two prone-pull squat-body push-close glute-bridge wall-slide wrist-rock hang-assist towel-wring plank-knee bird-dog side-knee squat-box hinge-two side-leg",
@@ -973,8 +1038,8 @@ let canSave = true, lastRaw = null; // lastRaw: the save as this page last saw i
 const obj = x => x && typeof x === "object" && !Array.isArray(x) ? x : {};
 function fresh() { return { v: VERSION, since: new Date().toISOString(), opens: 0, gear: {}, branches: {}, bests: {}, rest: 60, hurt: {}, day: null, sessions: [], weights: [], load: {}, fights: [], backup: "", badges: {}, goal: null, goals: [], short: false }; }
 const goodWeight = n => typeof n === "number" && n >= 50 && n <= 700;
-const tidyGoal = g => { g = obj(g); return DATA.moves[g.id] && [1, 3, 5].includes(g.sets) && Number.isInteger(g.n) && g.n > 0 && g.n < 1000 && !isNaN(Date.parse(g.start)) && !isNaN(Date.parse(g.end)) ? { id: g.id, sets: g.sets, n: g.n, start: g.start, end: g.end, done: isNaN(Date.parse(g.done)) ? "" : g.done } : null; };
-const flags = x => ({ ...(Number.isInteger(x.aim) && x.aim > 0 ? { aim: x.aim } : {}), ...(x.lite === true ? { lite: true } : {}), ...(x.vary === true ? { vary: true } : {}), ...(x.goal === true ? { goal: true } : {}) });
+const tidyGoal = g => { g = obj(g); return DATA.moves[g.id] && [1, 3, 5].includes(g.sets) && Number.isInteger(g.n) && g.n > 0 && g.n < 1000 && !isNaN(Date.parse(g.start)) && !isNaN(Date.parse(g.end)) ? { id: g.id, sets: g.sets, n: g.n, from: Number.isInteger(g.from) && g.from >= 0 ? g.from : 0, start: g.start, end: g.end, done: isNaN(Date.parse(g.done)) ? "" : g.done } : null; };
+const flags = x => ({ ...(Number.isInteger(x.aim) && x.aim > 0 ? { aim: x.aim } : {}), ...(x.lite === true ? { lite: true } : {}), ...(x.vary === true ? { vary: true } : {}), ...(x.goal === true ? { goal: true } : {}), ...(Number.isInteger(x.rest) && x.rest >= 15 && x.rest <= 300 ? { rest: x.rest } : {}) });
 // one move inside a workout, or null if it makes no sense
 function tidyItem(x) {
   x = obj(x); if (!DATA.branches[x.track] || !DATA.moves[x.for] || x.id !== null && !DATA.moves[x.id]) return null;
@@ -1327,7 +1392,7 @@ function showSheet(keep) {
     : !st.level ? "This track needs a placement test before you have a level."
     : level < st.level ? "Passed. You're already above this level."
     : level > st.level ? `Locked for workouts. Hit the target on ${nameOf(b.levels[level - 2])} in ${DATA.rules.sessions} separate sessions to open it, then build that up a bit further. You can still rank it.`
-    : `Your current level. ${level < b.levels.length ? `${stage(id).open ? `The next move is open. ${stage(id).held ? "You're staying here because your goal needs it." : `You'll move up at ${ids.map(m => "3 x " + buildTo(m)).join(" and ")}, or within ${DATA.moveOn} more sessions.`}` : `Sessions at target: ${hitsOf(id)} of ${DATA.rules.sessions}${ids.length > 1 ? ". Both moves have to hit it in the same session" : ""}.`}` : "It's the top one, so now it's all about ranks."}`;
+    : `Your current level. ${level < b.levels.length ? `${stage(id).open ? `The next move is open. ${stage(id).held ? "You're staying here because your goal needs it." : `You'll move up at ${ids.map(m => "3 x " + buildTo(m)).join(" and ")} in ${DATA.rules.sessions} sessions, or after ${stage(id).cap} training weeks here (${stage(id).weeks} so far).`}` : `Sessions at target: ${hitsOf(id)} of ${DATA.rules.sessions}${ids.length > 1 ? ". Both moves have to hit it in the same session" : ""}.`}` : "It's the top one, so now it's all about ranks."}`;
   box.innerHTML = `<div class="top">${svg("badge", badge(r, mid))}<div><div class="soft">${muscles(mid)}</div><h2 id="sheetName">${m.name}</h2></div></div>
     <svg class="stage" viewBox="${view(mid)}" role="img" aria-label="Animated figure showing the ${m.name}"></svg>
     <ul>${m.cues.map(c => `<li>${c}</li>`).join("")}</ul>
@@ -1482,19 +1547,23 @@ const atLevel = id => { // this track's sessions since it reached its current le
 };
 const hitTarget = (it, n = aim(it.id)) => it.sets.length >= DATA.targets[DATA.moves[it.id].target].sets && best3(it.sets) >= n;
 const isHit = (id, items) => DATA.branches[id].levels[state.branches[id].level - 1].every(m => items.some(x => x.id === m && hitTarget(x)));
-const buildTo = m => DATA.build[DATA.moves[m].target];
+const exitOf = m => DATA.exits[m] || DATA.exitsByTarget[DATA.moves[m].target];
+const buildTo = m => exitOf(m)[0];
+// a training week has 2 or more workouts
+const trainWeeks = from => Object.entries(state.sessions.filter(s => Date.parse(s.end) >= from).reduce((w, s) => { const k = weekOf(s.start); w[k] = (w[k] || 0) + 1; return w; }, {})).filter(([, n]) => n > 1).length;
 const isTop = id => state.branches[id].level === DATA.branches[id].levels.length;
 function stage(id) { // where you are on this level
-  const all = atLevel(id).reverse(); let hits = 0, extra = 0, built = false;
-  for (const s of all) { if (hits >= DATA.rules.sessions) extra++; if (isHit(id, s.items)) hits++; if (DATA.branches[id].levels[state.branches[id].level - 1].every(m => s.items.some(x => x.id === m && hitTarget(x, buildTo(m))))) built = true; }
-  const open = hits >= DATA.rules.sessions;
-  return { hits: Math.min(hits, DATA.rules.sessions), open, extra, held: open && holds(id), ready: open && (built || extra >= DATA.moveOn) };
+  const ms = DATA.branches[id].levels[state.branches[id].level - 1], all = atLevel(id), N = DATA.rules.sessions;
+  const hits = all.filter(s => isHit(id, s.items)).length, exits = ms.map(m => all.filter(s => s.items.some(x => x.id === m && hitTarget(x, buildTo(m)))).length);
+  const weeks = trainWeeks(Date.parse(state.branches[id].since)), cap = Math.max(...ms.map(m => exitOf(m)[1])), done = exits.every(n => n >= N), open = hits >= N || done;
+  const over = weeks >= cap + DATA.goalExtraWeeks;
+  return { hits: Math.min(hits, N), open, exits, weeks, cap, held: open && !over && holds(id), ready: open && (done || weeks >= cap) };
 }
 const holds = id => { const g = state.goal; if (!g || g.done || goalOver()) return false; // the goal still needs more from this level's move
   const ms = DATA.branches[id].levels[state.branches[id].level - 1]; return ms.includes(g.id) || goalNeeds(g.id).some(q => ms.includes(q.move) && !q.met); };
 function aimNow(id, m) { // what to shoot for today with a track's main move
   const st = stage(id); if (!st.open) return aim(m);
-  if (!isTop(id) && !(state.bests[m] && state.bests[m].three >= buildTo(m))) return buildTo(m);
+  if (!(obj(state.bests[m]).three >= buildTo(m)) || !isTop(id) && !st.held) return buildTo(m);
   const next = ladder(m).three.find(n => n > Math.max(aim(m), obj(state.bests[m]).three || 0)); return next || aim(m);
 }
 function stageText(id) {
@@ -1521,7 +1590,7 @@ function progress(s) { // one line per track about the workout just saved
     const g = stage(id), real = did.filter(x => x.id === x.for && !x.vary), next = !isTop(id) && nameOf(b.levels[st.level]);
     if (did.some(x => x.vary)) return [`${b.name}: a side skill for variety. ${nameOf(b.levels[st.level - 1])} is back next time.`];
     if (isTop(id)) return isHit(id, real) ? [`<strong>${b.name}: target hit.</strong> You're at the top level, so keep building.`] : [];
-    if (g.open) return [`<strong>${b.name}: ${next} is open.</strong> ${g.held ? "You're staying here because your goal needs it." : `First build to ${b.levels[st.level - 1].map(m => "3 x " + buildTo(m)).join(" and ")}. You'll move up then, or in ${DATA.moveOn - g.extra} more ${DATA.moveOn - g.extra === 1 ? "session" : "sessions"} at most.`}`];
+    if (g.open) return [`<strong>${b.name}: ${next} is open.</strong> ${g.held ? "You're staying here because your goal needs it." : `Next, build: ${b.levels[st.level - 1].map((m, i) => `${DATA.moves[m].name} 3 x ${buildTo(m)}, ${Math.min(DATA.rules.sessions, g.exits[i])} of ${DATA.rules.sessions}`).join("; ")}. You'll move up after ${DATA.rules.sessions} sessions at that, or after ${g.cap} training weeks on this level.`}`];
     if (isHit(id, real)) return [`<strong>${b.name}: target hit.</strong> ${g.hits} of ${DATA.rules.sessions} sessions to open ${next}.`];
     return [`${b.name}: ${did.some(x => x.lite && x.sets.length < 3) ? "one set less after Muay Thai, so it's logged but doesn't count toward the next move" : did.some(x => x.id !== x.for) ? "a stand-in was used, so it's logged but doesn't count toward the next move" : "not at target yet"}. Still ${g.hits} of ${DATA.rules.sessions}.`];
   });
@@ -1548,39 +1617,50 @@ function goalNeeds(id, seen = []) { // every requirement behind a move, however 
   if (seen.includes(id)) return []; seen.push(id);
   return reqs(id).flatMap(q => [q, ...(q.met ? [] : goalNeeds(q.move, seen))]);
 }
-function goalFocus() { // the move to train for the goal today
-  const g = state.goal, turn = state.sessions.filter(s => Date.parse(s.end) >= Date.parse(g.start)).length;
-  if (locked(g.id)) {
-    const todo = goalNeeds(g.id).filter(q => !q.met && !locked(q.move)).sort((a, b) => a.best / a.n - b.best / b.n);
-    const fit = todo.filter(q => fits(q.move)); return fit.length ? fit[turn % Math.min(2, fit.length)].move : null; // take turns between the two weakest
-  }
-  const from = WHERE[g.id].from;
-  if (bestSet(g.id) < g.n * DATA.goal.ready && turn % 2 && from && fits(from)) return from; // still new: every other time, the move before it
-  return today(g.id);
+const words = x => x ? x.split(" ") : [];
+const goalTurn = () => state.sessions.filter(s => Date.parse(s.end) >= Date.parse(state.goal.start)).length;
+function milestone(g) { return Math.min(g.n, Math.max(Math.floor(g.from * DATA.goal.gain), g.from + DATA.goal.least[DATA.moves[g.id].target])); } // what one month can realistically add
+function goalWork() { // { id, slot } to train for the goal today, or null
+  const g = state.goal, turn = goalTurn(), slot = DATA.goal.work[turn % DATA.goal.work.length], rec = DATA.recipes[g.id], ok = a => a.filter(x => fits(x));
+  const pick = a => a.length ? a[Math.floor(turn / DATA.goal.work.length) % a.length] : null, lock = goalNeeds(g.id).filter(q => !q.met);
+  // locked: the two requirements furthest behind
+  const locks = ok([...new Set(lock.filter(q => !locked(q.move)).sort((a, b) => a.best / a.n - b.best / b.n).map(q => q.move))]).slice(0, 2);
+  const base = rec ? ok(Object.keys(rec.base).filter(m => { const [sets, n] = rec.base[m], w = WHERE[m]; return !(w.level && w.level < state.branches[w.branch].level) && (sets > 1 ? obj(state.bests[m]).three || 0 : bestSet(m)) < n; })) : [];
+  const controlled = locked(g.id) ? locks : base.length ? base : ok(rec ? words(rec.controlled) : [g.id]);
+  const needsFirst = ok(reqs(g.id).filter(q => !q.met).map(q => q.move)), support = ok(rec ? words(rec.support) : [...needsFirst, ...words(DATA.adjacent[g.id]).slice(0, 1), ...(WHERE[g.id].from ? [WHERE[g.id].from] : [])]);
+  const own = today(g.id) === g.id && !locked(g.id);
+  let id = slot.use === "support" ? pick(support) || pick(controlled) : slot.name === "Control" && own && !base.length ? g.id : pick(controlled);
+  if (!id) id = own ? g.id : locked(g.id) ? null : today(g.id);
+  return id && { id, slot };
 }
+const goalFocus = () => { const w = goalWork(); return w && w.id; };
 function planGoal() {
   if (!state.goal || state.goal.done || goalOver()) return [];
-  const g = state.goal, id = goalFocus(); if (!id) return [];
-  const track = DATA.muscles[DATA.moves[id].muscle].track, own = id === g.id;
-  const main = state.branches[track].level && DATA.branches[track].levels[state.branches[track].level - 1].includes(id);
-  if (main) return []; // already today's main move: planTrack handles it
+  const g = state.goal, w = goalWork(); if (!w) return [];
+  const { id, slot } = w, track = DATA.muscles[DATA.moves[id].muscle].track, level = state.branches[track].level;
+  if (level && DATA.branches[track].levels[level - 1].includes(id)) return []; // already today's main move: planTrack adds sets to it
   if (state.short && shortSkip()) return [];
-  const sets = own && g.sets === 5 ? 5 : 3, q = goalNeeds(g.id).find(x => x.move === id);
-  return [{ track, level: state.branches[track].level || 1, for: id, id, sets: [], left: sets - (lite(track) ? 1 : 0), goal: true, aim: Math.max(1, own ? Math.min(g.n, nextStep(id)) : q ? Math.min(q.n, nextStep(id)) : aim(id)) }];
+  const big = id === g.id && g.sets === 5, week = Math.floor((Date.now() - Date.parse(g.start)) / 6048e5), best = bestSet(id);
+  const sharePct = big ? DATA.goal.bigSets[Math.min(week, DATA.goal.bigSets.length - 1)] : slot.share;
+  let left = (big ? 5 : slot.sets) - (lite(track) ? 1 : 0);
+  // no more than so many sets a week on one area
+  const done = state.sessions.filter(s => weekOf(s.start) === weekOf(Date.now())).flatMap(s => s.items).filter(x => x.track === track).reduce((n, x) => n + x.sets.length, 0), normal = level ? DATA.branches[track].levels[level - 1].length * 3 : 0;
+  left = Math.min(left, DATA.goal.weeklySets - done - normal); if (left < 1) return [];
+  return [{ track, level: level || 1, for: id, id, sets: [], left, goal: true, rest: slot.rest, aim: best ? Math.max(1, Math.round(best * sharePct)) : Math.max(1, Math.ceil(aim(id) / 2)) }];
 }
-const nextStep = id => { const three = obj(state.bests[id]).three || 0, one = bestSet(id); return three ? three + 1 : one ? Math.max(1, Math.ceil(one * .7)) : aim(id); }; // a little more than last time
 const shortSkip = () => state.sessions.length % 2 === 1; // short workouts: goal work every other session
 function reachGoal() { const g = state.goal; if (!g || g.done || goalBest(g) < g.n) return null; g.done = new Date().toISOString(); return g; }
 function setGoal(id, sets, n) {
   if (state.goal) state.goals.push(state.goal);
-  state.goal = { id, sets, n, start: new Date().toISOString(), end: new Date(Date.now() + DATA.goal.days * 864e5).toISOString(), done: "" }; replan();
+  const from = goalBest({ id, sets, n });
+  state.goal = { id, sets, n, from, start: new Date().toISOString(), end: new Date(Date.now() + DATA.goal.days * 864e5).toISOString(), done: "" }; replan();
 }
 function goalCard() {
   const g = state.goal; if (!g) return `<div class="goal"><h2>Goal of the month</h2><p class="soft">Pick one move to push for. Every workout adds work toward it.</p><button class="big quiet" data-goal="find">Choose a move</button></div>`;
   const best = goalBest(g), pct = Math.min(100, Math.round(best / g.n * 100)), days = Math.max(0, Math.ceil((Date.parse(g.end) - Date.now()) / 864e5)), work = planGoal()[0], q = locked(g.id) ? reqs(g.id) : [];
   const on = work ? DATA.moves[work.id].name : !locked(g.id) && !g.done && !goalOver() ? (state.short && shortSkip() ? "" : "your normal work") : "";
   return `<div class="goal" style="--c:${DATA.muscles[DATA.moves[g.id].muscle].color}"><span class="soft">Goal of the month${g.done || goalOver() ? "" : `, ${days} ${days === 1 ? "day" : "days"} left`}</span><h2>${goalText(g)}</h2>
-    <div class="bar" role="img" aria-label="${pct} percent"><i style="width:${pct}%"></i></div><p>${g.done ? "Done. Nice work." : `Best so far: ${best ? (g.sets > 1 ? `${g.sets} x ${best}` : unit(g.id, best)) : "nothing yet"}.`}${q.length ? ` Locked: ${q.filter(x => x.met).length} of ${q.length} requirements met.` : ""}</p>
+    <div class="bar" role="img" aria-label="${pct} percent"><i style="width:${pct}%"></i></div><p>${g.done ? "Done. Nice work." : `Best so far: ${best ? (g.sets > 1 ? `${g.sets} x ${best}` : unit(g.id, best)) : "nothing yet"}.`}${!g.done && !goalOver() && !q.length && milestone(g) < g.n ? ` That's more than one month of work, so shoot for ${g.sets > 1 ? `${g.sets} x ${milestone(g)}` : unit(g.id, milestone(g))} first.` : ""}${q.length ? ` Locked: ${q.filter(x => x.met).length} of ${q.length} requirements met.` : ""}</p>
     ${g.done ? `<button class="big quiet" data-goal="find">Pick the next goal</button>` : goalOver() ? `<p><strong>The month is up.</strong> Keep going or switch?</p><div class="pair"><button data-goal="find">New goal</button><button class="go" data-goal="keep">Keep it</button></div>` : `${on ? `<p class="soft">Today's work toward it: ${on}.</p>` : ""}<button class="text" data-goal="drop">Drop this goal</button>`}</div>`;
 }
 let goalSets = 3;
@@ -1594,29 +1674,37 @@ function goalForm(id) { // in a move's details
 }
 
 /* ===== TODAY'S PLAN =====
-   Each track does its main move. Every third session it swaps in a side skill of similar
-   difficulty instead, staggered so the tracks don't all swap on the same day. */
+   Each track does its main move. Every third session it does a similar move instead, staggered
+   so the tracks don't all change on the same day. The goal's own track keeps its main move,
+   because its variety comes from the goal work. */
 const diffOf = {}; for (const n in DATA.diff) for (const m of DATA.diff[n].split(" ")) diffOf[m] = +n;
-function sideSkill(id, m) { // the least recently done move of a similar level
-  const when = x => { for (let i = state.sessions.length - 1; i >= 0; i--) if (state.sessions[i].items.some(y => y.id === x && y.sets.length)) return i + 1; return 0; };
-  const mix = x => { let h = state.sessions.length + 7; for (const c of x) h = (h * 31 + c.charCodeAt(0)) % 9973; return h; }; // looks random, but stays put until the next workout
-  return Object.keys(DATA.moves).filter(x => DATA.moves[x].muscle === DATA.moves[m].muscle && !WHERE[x].level && Math.abs(diffOf[x] - diffOf[m]) <= DATA.rotate.within && fits(x) && !(state.goal && state.goal.id === x)).sort((a, b) => when(a) - when(b) || mix(a) - mix(b))[0] || null;
+const block = () => Math.floor(trainWeeks(0) / DATA.rotate.blockWeeks);
+function sideSkill(id, m) {
+  const done = x => { for (let i = state.sessions.length - 1; i >= 0; i--) if (state.sessions[i].items.some(y => y.id === x && y.sets.length)) return i + 1; return 0; };
+  const list = words(DATA.adjacent[m]).filter(x => fits(x) && !DATA.branches[id].levels[state.branches[id].level - 1].includes(x) && diffOf[x] <= diffOf[m] + 1);
+  const mine = state.sessions.filter(s => s.items.some(x => x.track === id && x.vary && list.includes(x.id))).pop(); // same one for the whole block
+  if (mine && Math.floor(trainWeeksUpTo(mine.end) / DATA.rotate.blockWeeks) === block()) return mine.items.find(x => x.track === id && x.vary && list.includes(x.id)).id;
+  const want = state.goal && !state.goal.done ? goalNeeds(state.goal.id).filter(q => !q.met).map(q => q.move) : [];
+  return list.sort((a, b) => want.includes(b) - want.includes(a) || done(a) - done(b) || rankOf(a) - rankOf(b))[0] || null;
 }
+const trainWeeksUpTo = iso => { const w = {}; for (const s of state.sessions) if (Date.parse(s.end) <= Date.parse(iso)) w[weekOf(s.start)] = (w[weekOf(s.start)] || 0) + 1; return Object.values(w).filter(n => n > 1).length; };
 function planTrack(id) {
   const n = state.branches[id].level; if (!n) return [];
   const ms = DATA.branches[id].levels[n - 1], past = state.sessions.filter(s => s.items.some(x => x.track === id && x.sets.length && !x.goal)).length, k = Object.keys(DATA.branches).indexOf(id), E = DATA.rotate.every;
-  const g = state.goal && !state.goal.done && !goalOver() ? state.goal : null, focus = g && goalFocus();
-  const swap = E > 0 && atLevel(id).length >= 2 && (past + k) % E === E - 1 ? Math.floor(past / E) % ms.length : -1; // two sessions on the main move first
+  const g = state.goal && !state.goal.done && !goalOver() ? state.goal : null, work = g && goalWork(), focus = work && work.id, goalTrack = g && DATA.muscles[DATA.moves[g.id].muscle].track === id, st = stage(id);
+  const swap = !goalTrack && E > 0 && atLevel(id).length >= 2 && (past + k) % E === E - 1 ? Math.floor(past / E) % ms.length : -1; // two sessions on the main move first
   return ms.map((m, i) => {
-    const boost = g && focus === m && g.id === m, side = i === swap && focus !== m && sideSkill(id, m), base = DATA.targets[DATA.moves[m].target].sets;
-    const left = (boost && !(state.short && shortSkip()) ? Math.max(base + 1, g.sets) : base) - (lite(id) ? 1 : 0), sets = { sets: [], left, ...(lite(id) ? { lite: true } : {}) };
+    const boost = focus === m, finished = ms.length > 1 && !isTop(id) && st.exits[i] >= DATA.rules.sessions, side = (i === swap || finished) && !boost && sideSkill(id, m), base = DATA.targets[DATA.moves[m].target].sets;
+    const left = (boost && !(state.short && shortSkip()) ? Math.max(base + 2, g.id === m ? g.sets : 0) : base) - (lite(id) ? 1 : 0), sets = { sets: [], left, ...(lite(id) ? { lite: true } : {}) };
     if (side) return { track: id, level: n, for: side, id: side, ...sets, vary: true, aim: aim(side) };
     const to = today(m); return { track: id, level: n, for: m, id: to, ...sets, ...(to ? { aim: to === m ? aimNow(id, m) : aim(to) } : {}) };
   });
 }
 const planDay = () => { // goal work goes first, while you're fresh
   const g = planGoal(), skip = state.short && g.length ? g[0].track : ""; // short workouts: it takes the place of that area's normal move
-  return [...g, ...Object.keys(DATA.branches).filter(id => id !== skip).flatMap(planTrack)];
+  const day = [...g, ...Object.keys(DATA.branches).filter(id => id !== skip).flatMap(planTrack)];
+  if (g.length) for (const x of day.filter(x => x.vary)) while (x.left > 1 && planMins(day) > DATA.goal.longest) x.left--; // too long: trim the side skills first
+  return day;
 };
 const undone = it => it.id && it.sets.length < it.left && !hurts(it.id); // still has sets to do
 function replan() { // gear or a level changed mid-workout: redo only the tracks you haven't touched
@@ -1643,7 +1731,7 @@ const summary = s => `<ul class="swaps">${s.items.map(it => `<li><b>${DATA.moves
 /* The day's grouping: one level from every track, so every session is full body */
 const planMins = day => Math.round(day.reduce((n, x) => { // rough: 3 seconds a rep, both sides, plus rest and getting set
   if (!x.id) return n; const M = DATA.moves[x.id], a = x.aim || aim(x.id);
-  return n + x.left * ((isHold(M) ? a : a * 3) * (M.side ? 2 : 1) + state.rest + 15); }, 0) / 60);
+  return n + x.left * ((isHold(M) ? a : a * 3) * (M.side ? 2 : 1) + (x.rest || state.rest) + 15); }, 0) / 60);
 function planRow(x) {
   const k = x.id || x.for, l = x.id && lastTime(x.id), M = DATA.moves[k];
   return `<li><button data-open="${k}">${svg("pic", drawFigure(k, FIGURES[k].slow ? .2 : 1), view(k))}<span><b>${M.name}</b><span>${x.id ? `${x.left} x ${x.aim || aim(k)} ${isHold(M) ? "sec" : "reps"}${M.side ? " each side" : ""}` : "Skipped today"}</span><span class="soft">${x.id !== x.for ? whyNot(x.for, x.id) : `${x.vary ? "Side skill for variety. " : ""}${l ? `Last time: ${setsText(k, l.sets)}` : muscles(k)}`}</span></span></button></li>`;
@@ -1712,7 +1800,7 @@ function logSet() {
   D.was[id] = D.was[id] || { one: 0, three: 0, ...state.bests[id] };
   it.sets[cur.set] = n; D.last = Date.now(); bestsFromToday(id);
   if (it.sets.length >= it.left) advance(); else cur = null;
-  if (fresh && D.items.some(undone)) D.rest = Date.now() + state.rest * 1000;
+  if (fresh && D.items.some(undone)) D.rest = Date.now() + (it.rest || state.rest) * 1000;
   save(); drawWorkout(); scrollTo(0, 0);
   celebrate(id, before, rankOf(id), it.sets.length > 2 && n <= best3(it.sets) ? setsText(id, it.sets) : unit(id, n) + " in one set", shut.filter(m => !locked(m)));
 }
