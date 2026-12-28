@@ -13,6 +13,7 @@ A personal calisthenics tracker in one file, `index.html`. No frameworks, build 
 - Every third session a track swaps its main move for a similar one (`adjacent`, `rotate`). A monthly goal adds sets toward one move, or toward what a locked move needs.
 - `pace`, `days` and `fast` set the tempo counts, the Strength, Speed and Volume days, and what you need before a move can be done explosively. Explosive sets have their own best and no rank.
 - `max`, `easy` and `band` set the monthly max week, the planned easy week, the stuck-move suggestions and the extra band sets.
+- `cover` says which harder moves cover an easier one in a lock, so nobody has to go back and log it.
 - `max.warm`, `max.climb` and `max.tempo` set the warm-up steps before a max test, the step-by-step climb for skills, and the optional tempo maxes.
 - `miss` sets what happens when a set falls short, `noFail` lists moves that are never taken to failure, and `showcase` picks the unlocks a move shows first.
 - `recipes` say what to train for 23 goals. The training numbers come from `research/training-rules.js`, which marks what is sourced and what is a guess.

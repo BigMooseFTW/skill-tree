@@ -324,6 +324,26 @@ const DATA = {
     "chin-up": "chin-lower bent-hang curl-low pull-up",
     "towel-hang": "towel-mix finger-hang hang-switch wrist-push"
   },
+  // Locks: a harder move covers the easier one it builds on, so you never go back to log it. Only true progressions:
+  // a pull-up doesn't cover an L-sit. Reps needed on the harder move are "share" of the lock's number, by how many
+  // difficulty steps harder it is. Being past a level covers it too, up to "level" times its move-up number.
+  cover: { share: [1, 0.75, 0.5], level: 1.5, slowPace: { "push-slow": "push-floor" }, // slow-paced sets of the normal move count as the slow one
+    by: {
+    "push-knee": "push-raised push-floor push-feetup push-trx", "push-raised": "push-floor push-feetup push-trx push-slow push-archer push-typewriter one-arm-raised one-arm-push push-clap",
+    "push-floor": "push-feetup push-trx push-trxfeet push-slow push-archer push-typewriter one-arm-raised one-arm-push push-clap", "push-archer": "push-typewriter one-arm-raised one-arm-push", "push-trxfeet": "trx-atomic",
+    pike: "pike-feetup trx-pike-push hspu free-hspu", "hspu-lower": "hspu free-hspu", hspu: "free-hspu", "wall-hs": "free-hs one-arm-hs", "free-hs": "one-arm-hs", frog: "tuck-planche adv-planche straddle-planche planche",
+    "lean-hold": "tuck-planche adv-planche straddle-planche planche", "tuck-planche": "adv-planche straddle-planche planche", "adv-planche": "straddle-planche planche", "straddle-planche": "planche",
+    "tri-low": "tri-one", "dip-lower": "dip", "dip-support": "dip", "trx-tuck": "trx-pike",
+    "row-low": "row-feetup row-archer row-one pull-up pull-wide pull-high", "scap-pull": "pull-up pull-wide pull-high pull-archer l-pull", "pull-up": "pull-wide pull-commando pull-high pull-archer pull-typewriter l-pull towel-pull muscle-up",
+    "pull-wide": "pull-archer pull-typewriter", "pull-archer": "pull-typewriter", "pull-high": "muscle-up", "muscle-lower": "muscle-up", "chin-up": "chin-close chin-slow chin-archer chin-one pull-up pull-high", "chin-close": "chin-archer chin-one",
+    "chin-archer": "chin-one", "chin-one-lower": "chin-one", "curl-low": "one-curl", "tuck-lever": "adv-lever one-leg-lever straddle-lever front-lever", "adv-lever": "one-leg-lever straddle-lever front-lever", "one-leg-lever": "straddle-lever front-lever",
+    "straddle-lever": "front-lever", "back-tuck": "back-adv back-straddle back-lever", "back-adv": "back-straddle back-lever", "back-straddle": "back-lever",
+    "dead-hang": "towel-mix towel-hang one-arm-hang finger-hang", "one-arm-hang": "towel-one", "towel-hang": "towel-one", "finger-knee": "finger-floor",
+    plank: "trx-plank plank-long plank-11", "side-plank": "side-star", hollow: "hollow-rock", "knee-raise": "leg-raise toes-bar wipers", "leg-raise": "toes-bar wipers", "toes-bar": "wipers", "leg-lift": "leg-raise toes-bar",
+    "l-tuck": "l-one l-sit l-straddle v-sit", "l-one": "l-sit l-straddle v-sit", "l-sit": "l-straddle v-sit", "l-straddle": "v-sit", "dragon-tuck": "dragon-flag", "flag-tuck": "human-flag",
+    "squat-body": "split-squat split-trx one-leg squat-slow lunge jump-squat pistol shrimp", "split-squat": "split-trx one-leg pistol shrimp-easy shrimp", lunge: "split-trx one-leg pistol shrimp lunge-jump", "one-leg": "one-leg-box pistol",
+    "wall-sit": "one-wall-sit", "jump-squat": "lunge-jump", shrimp: "shrimp-two", "glute-bridge": "one-bridge thrust-one ham-one", "nordic-lower": "nordic",
+    "calf-two": "calf-slow calf-one calf-one-slow step-calf calf-step-two pogo-one", "calf-one": "calf-one-slow step-calf calf-pause", pogo: "pogo-one" } },
   // Pace: seconds down, pause, up. Explosive has no count: controlled down, then as fast as you can.
   pace: {
     slow:     { name: "Slow",      count: [3, 1, 1], say: "3 seconds down, 1 pause, strong up" },
@@ -464,7 +484,7 @@ const DATA = {
     "push-wide": { name: "Wide push-up", muscle: "chest", also: ["shoulders", "triceps"], from: "push-floor", target: "reps", gear: ["floor"], swap: ["push-wall"], cues: ["Hands about a hand-width wider than usual.", "Don't let your elbows drift up toward your ears.", "Stop short if your shoulders pinch."] },
     "push-slow": { name: "Slow push-up", muscle: "chest", also: ["triceps", "shoulders"], from: "push-floor", target: "reps", gear: ["floor"], swap: ["push-wall"], cues: ["Take 3 seconds down.", "Pause for 1 second near the floor.", "Press up smoothly."] },
     "push-stagger": { name: "Staggered push-up", muscle: "chest", also: ["triceps", "shoulders", "core"], from: "push-floor", target: "reps", side: true, gear: ["floor"], swap: ["push-wall"], cues: ["One hand forward, one hand back by your ribs.", "Keep your hips square to the floor.", "Swap hands for the other side."] },
-    "push-clap": { name: "Clap push-up", muscle: "chest", also: ["triceps", "shoulders"], from: "push-slow", target: "heavy", gear: ["floor"], swap: ["push-wall"], needs: { "push-floor": 20, "push-slow": 10 }, needsFast: { "push-raised": 8, "push-floor": 5 }, cues: ["Lower under control, then push the floor away fast.", "Land with soft elbows.", "Skip the clap until your hands clearly leave the floor."] },
+    "push-clap": { name: "Clap push-up", muscle: "chest", also: ["triceps", "shoulders"], from: "push-slow", target: "heavy", gear: ["floor"], swap: ["push-wall"], needs: { "push-floor": 20, "push-slow": 10 }, needsFast: { "push-floor": 5 }, cues: ["Lower under control, then push the floor away fast.", "Land with soft elbows.", "Skip the clap until your hands clearly leave the floor."] },
     "push-archer": { name: "Archer push-up", muscle: "chest", also: ["triceps", "shoulders", "core"], from: "push-wide", target: "heavy", side: true, gear: ["floor"], swap: ["push-wall"], cues: ["Set your hands very wide.", "Bend one arm and keep the other straight.", "Shift your chest over the bending arm."] },
     "push-typewriter": { name: "Typewriter push-up", muscle: "chest", also: ["triceps", "shoulders", "core"], from: "push-archer", target: "feat", gear: ["floor"], swap: ["push-wall"], needs: { "push-archer": 8 }, cues: ["Lower to one side as in an archer push-up.", "Stay low and slide across to the other side.", "One full trip across is one rep."] },
     "one-arm-raised": { name: "Hands-raised one-arm push-up", muscle: "chest", also: ["triceps", "core"], from: "push-archer", target: "heavy", side: true, gear: ["step"], swap: ["push-archer"], needs: { "push-archer": 5, "side-plank": 30 }, cues: ["Put one hand on something heavy that can't slide.", "Feet wide, free hand behind your back.", "Use a lower surface as you get stronger."] },
@@ -1244,8 +1264,17 @@ function goal(m) {
 const bestSet = id => { const b = state.bests[id]; return b ? Math.max(b.one, b.three) : 0; };
 const fastBest = id => state.fast[id] || 0;
 const words = x => x ? x.split(" ") : [];
-const reqs = id => [...Object.entries(DATA.moves[id].needs || {}).map(([move, n]) => ({ move, n, best: bestSet(move), met: bestSet(move) >= n })),
-  ...Object.entries(DATA.moves[id].needsFast || {}).map(([move, n]) => ({ move, n, fast: true, best: fastBest(move), met: fastBest(move) >= n }))];
+const slowBest = id => Math.max(0, ...[...state.sessions, ...(state.day ? [state.day] : [])].flatMap(s => s.items.filter(x => x.id === id && x.pace === "slow" && !x.quick && !x.band).flatMap(x => x.sets)));
+function coveredBy(move, n, fast) { // what makes this requirement unnecessary: words to show, or ""
+  const C = DATA.cover, w = WHERE[move], b = DATA.branches[w.branch];
+  const enough = h => { const got = fast ? fastBest(h) : bestSet(h), same = isHold(DATA.moves[h]) === isHold(DATA.moves[move]); return got > 0 && got >= (same ? Math.ceil(n * C.share[Math.min(2, Math.max(0, diffOf[h] - diffOf[move]))]) : aim(h)); };
+  const h = words(C.by[move]).find(enough); if (h) return DATA.moves[h].name;
+  if (fast) return "";
+  if (C.slowPace[move] && slowBest(C.slowPace[move]) >= n) return `your slow sets of ${DATA.moves[C.slowPace[move]].name}`;
+  return w.level && state.branches[w.branch].level > w.level && n <= buildTo(move) * C.level && b.levels.slice(w.level, state.branches[w.branch].level).flat().some(m => DATA.moves[m].muscle === DATA.moves[move].muscle || w.branch !== "arms") ? `your ${b.name} level` : "";
+}
+const need = (move, n, fast) => { const best = fast ? fastBest(move) : bestSet(move), by = best >= n ? "" : coveredBy(move, n, fast); return { move, n, ...(fast ? { fast: true } : {}), best, by, met: best >= n || !!by }; };
+const reqs = id => [...Object.entries(DATA.moves[id].needs || {}).map(([m, n]) => need(m, n)), ...Object.entries(DATA.moves[id].needsFast || {}).map(([m, n]) => need(m, n, true))];
 // a move you've already ranked never locks again
 const locked = id => !rankOf(id) && reqs(id).some(q => !q.met);
 // what you'd really do for a move with today's gear: itself, a swap, or null to skip
@@ -1471,7 +1500,7 @@ function needsList(id) {
   const few = opens.length <= 3 ? opens : own.length ? own.map(m => opens.find(o => o.m === m)).filter(Boolean) : [opens[0], opens[Math.floor(opens.length / 2)], opens[opens.length - 1]];
   return (q.length ? `<h3 style="margin-top:18px">${locked(id) ? `Locked: ${q.filter(n => n.met).length} of ${q.length} requirements met` : "Unlocked"}</h3>
     <p class="soft">${locked(id) ? "Meet all of these to unlock it. Best single set, strict reps only, no kipping." : "What it builds on:"}</p>
-    <ul class="req">${q.map(n => { const m = DATA.moves[n.move], mus = DATA.muscles[m.muscle]; return `<li><button data-open="${n.move}" class="${n.met ? "met" : ""}" style="--c:${mus.color}"><i>${n.met ? "&#10003;" : ""}</i><span><b>${m.name}: ${n.fast ? n.n + " explosive reps" : unit(n.move, n.n)}</b><span class="soft">${mus.name}. ${n.met ? "Done, your best is" : n.best ? "Not yet, your best is" : "Not yet, nothing logged"}${n.best ? " " + unit(n.move, n.best) : ""}</span></span></button></li>`; }).join("")}</ul>` : "") +
+    <ul class="req">${q.map(n => { const m = DATA.moves[n.move], mus = DATA.muscles[m.muscle]; return `<li><button data-open="${n.move}" class="${n.met ? "met" : ""}" style="--c:${mus.color}"><i>${n.met ? "&#10003;" : ""}</i><span><b>${m.name}: ${n.fast ? n.n + " explosive reps" : unit(n.move, n.n)}</b><span class="soft">${mus.name}. ${n.by ? `Covered by ${n.by}` : n.met ? "Done, your best is" : n.best ? "Not yet, your best is" : "Not yet, nothing logged"}${n.best && !n.by ? " " + unit(n.move, n.best) : ""}</span></span></button></li>`; }).join("")}</ul>` : "") +
     (opens.length ? `<p class="soft">Helps unlock: ${few.map(openText).join(", ")}.</p>${few.length < opens.length ? `<details class="more"><summary>Show all ${opens.length}</summary><p class="soft">${opens.map(openText).join(", ")}.</p></details>` : ""}` : "") +
     (DATA.next[id] ? `<p class="soft">Leads to: ${DATA.moves[DATA.next[id]].name}.</p>` : "");
 }
@@ -1734,7 +1763,7 @@ function goalWork() { // { id, slot } to train for the goal today, or null
   const pick = a => a.length ? a[Math.floor(turn / DATA.goal.work.length) % a.length] : null, lock = goalNeeds(g.id).filter(q => !q.met);
   // locked: the two requirements furthest behind
   const locks = ok([...new Set(lock.filter(q => !locked(q.move)).sort((a, b) => a.best / a.n - b.best / b.n).map(q => q.move))]).slice(0, 2);
-  const base = rec ? ok(Object.keys(rec.base).filter(m => { const [sets, n] = rec.base[m], w = WHERE[m]; return !(w.level && w.level < state.branches[w.branch].level) && (sets > 1 ? obj(state.bests[m]).three || 0 : bestSet(m)) < n; })) : [];
+  const base = rec ? ok(Object.keys(rec.base).filter(m => { const [sets, n] = rec.base[m], w = WHERE[m]; return !(w.level && w.level < state.branches[w.branch].level) && (sets > 1 ? obj(state.bests[m]).three || 0 : bestSet(m)) < n && !coveredBy(m, n); })) : [];
   const controlled = locked(g.id) ? locks : base.length ? base : ok(rec ? words(rec.controlled) : [g.id]);
   const needsFirst = ok(reqs(g.id).filter(q => !q.met).map(q => q.move)), support = ok(rec ? words(rec.support) : [...needsFirst, ...words(DATA.adjacent[g.id]).slice(0, 1), ...(WHERE[g.id].from ? [WHERE[g.id].from] : [])]);
   const own = today(g.id) === g.id && !locked(g.id);
