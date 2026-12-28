@@ -2,7 +2,7 @@
 
 A personal calisthenics tracker in one file, `index.html`. No frameworks, build step, accounts or backend.
 
-**What it does:** a skill tree of 221 moves grouped by main muscle, with animated how-tos, a Bronze to Diamond rank ladder for every move, gear swaps, the placement test, and the full-body workout with set logging, a rest timer, last session's numbers, a pain button, levels that move up, body weight with a graph and estimated load, tape measurements, body fat and FFMI, history, badges, and backup and restore.
+**What it does:** a skill tree of 215 moves grouped by main muscle, with animated how-tos, a Bronze to Diamond rank ladder for every move, gear swaps, the placement test, and the full-body workout with set logging, a rest timer, last session's numbers, a pain button, levels that move up, body weight with a graph and estimated load, tape measurements, body fat and FFMI, history, badges, and backup and restore.
 
 - Edit moves, targets, rank ladders and gear in the `DATA` object at the top of the script. The drawings are in `FIGURES`, keyed by the same move ids.
 - Moves are grouped twice: `muscles` for the tree, `branches` for the five tracks that make up each full-body workout.
@@ -21,6 +21,9 @@ A personal calisthenics tracker in one file, `index.html`. No frameworks, build 
 - Data is saved in the browser's localStorage under `skilltree.save`, with a version number. It stays on that device, in that browser.
 - The Body tab keeps `weights`, `measures` (inches, one entry a day) and `profile` (sex, height, goal weight). Every entry has a date you can change. `BODY` in the script sets the measuring boxes. Body fat is the Navy tape formula, using that day's weigh-in or else the 7-day average.
 - "Import past weigh-ins" reads `{"app":"skill-tree-weights","weighIns":[{"date":"2026-01-31","lb":150}]}`. It adds new days, skips matching ones and asks about days that differ. Never commit such a file.
+- A slow set is the normal move with the Slow pace. `merged` lists slow moves that used to be separate; old saves and backups turn into slow sets when they load. `needsSlow` is a lock that asks for slow reps.
+- Each muscle on the tree folds. `tree` in the save lists the ones left open.
+- The app compares itself with its own address when it opens or comes back, and offers "Update now" if the page there is different. No version number to bump.
 - To add a move: give it an entry in `DATA.moves` and a drawing in `FIGURES`, then run `node tools/layout.js` to tidy the tree.
 - `RARITY` holds the Top X% for each rank. Most of it is extrapolated; `research/rarity.js` lists the sources. Redo it if a rank ladder changes.
 - `research/moves-library.js` is the researched source for the side skills, with where each number came from.
