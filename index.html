@@ -110,6 +110,7 @@ dialog::backdrop{background:#000b}
 .past{border-top:1px solid #2c3a33}.past summary{min-height:64px;padding:10px 0;cursor:pointer}.past summary b{font:800 21px/1.1 var(--head)}.past summary span{display:block;padding-left:18px}
 .medals{list-style:none;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:20px 12px}.medals li{text-align:center}.medals .medal{width:92px;height:101px}.medals b,.medals span{display:block;line-height:1.2}.medals b{font:800 19px/1.15 var(--head);margin:6px 0 4px}.medals .todo b{color:var(--soft)}
 .goal{background:var(--panel);border-radius:16px;padding:14px 16px;margin-top:16px}.goal .bar{height:14px;border-radius:7px;background:#0d1411;margin:12px 0 6px;overflow:hidden}.goal .bar i{display:block;height:100%;background:var(--c)}.gear span span{display:block;font-size:14px;font-weight:400;line-height:1.3}.gear[data-short]{text-align:left;gap:12px;padding:12px 16px}.gear i{flex:none}
+.rows.warm{margin-top:4px}.rows.warm button{min-height:44px;display:flex;gap:12px;align-items:center;padding:4px 10px}.rows.warm i{font-style:normal;font-weight:700;width:18px;color:var(--soft)}.rows.warm [aria-current] button{outline:2px solid var(--go);border-radius:12px}
 .more summary{min-height:44px;display:flex;align-items:center;text-decoration:underline;cursor:pointer}
 .beat{height:20px;border-radius:10px;background:#0d1411;overflow:hidden;margin:8px 0 12px}.beat i{display:block;height:100%;background:var(--go);width:0}.pair button:disabled{opacity:.4}
 .live{font-size:30px}.where{display:flex;justify-content:space-between;align-items:center;min-height:46px;margin-top:8px}.where button{min-height:46px;padding:0 18px;border-radius:12px;background:#6b2620;font-weight:700}
@@ -330,6 +331,7 @@ const DATA = {
     fast:     { name: "Explosive", count: [1, 0, 1], say: "Control it down, explode up. Stop when a rep slows" }
   },
   ownCount: "calf-slow calf-one-slow push-slow squat-slow curl-slow pull-lower chin-lower hspu-lower dip-lower muscle-lower nordic-lower chin-one-lower", // always slow
+  upFirst: "back biceps forearms calves core hams", // these start at the bottom, so the pacer calls up first
   jumps: "push-clap jump-squat lunge-jump pogo pogo-one", // you leave the ground, so there's no pace to pick
   rushed: 0.75, // a set done in less than this share of its count was too quick
   explosive: { sets: 4, reps: 3, rest: 120, gapHours: 48, heavy: 220, landings: 40 },
@@ -364,7 +366,15 @@ const DATA = {
   ],
   // Max week: after this many training weeks (2 or more workouts each), 3 full-body days that
   // each test some areas all out and keep the rest light. "covers" are muscles left out of the light work.
-  max: { after: 3, keepDays: 14, rest: 180, tries: 2, exitTimes: 1.5, painDays: 7, warm: 5,
+  max: { after: 3, keepDays: 14, rest: 180, exitTimes: 1.5, painDays: 7,
+    // Warm-up before each test: easy sets at these shares of your best, then the joints, then a long rest and the max.
+    // A best under "few" warms up on an easier move and a rep or two instead.
+    warm: { shares: [0.25, 0.5], few: 8, most: 20, rest: 45, last: 120, joints: {
+      push: "scap-push 8 wall-slide 8", pull: "scap-pull 5 wall-slide 8", legs: "glute-bridge 8 squat-body 8", core: "bird-dog 6 dead-bug 6", biceps: "wall-slide 8 wrist-rock 10", triceps: "wall-slide 8 scap-push 8", calves: "shin-raise 10", forearms: "wrist-rock 10" } },
+    // Skills, levers and feats climb like a heavy lift: match your best, then "step" more each time you hit it
+    // Optional ways to max a rep move. Each keeps its own best, apart from ranks. count is seconds down, pause, up
+    tempo: { slowest: { name: "Slowest rep" }, set: { name: "10-sec reps", count: [3, 0, 10] } },
+    climb: { targets: "skill lever feat", tries: 4, step: 0.05 },
     days: [
       { name: "push and pull", test: ["push", "pull"], covers: [] },
       { name: "legs and arms", test: ["legs", "biceps triceps"], covers: ["biceps", "triceps"] }, // biceps one month, triceps the next
@@ -1107,7 +1117,7 @@ const obj = x => x && typeof x === "object" && !Array.isArray(x) ? x : {};
 function fresh() { return { v: VERSION, since: new Date().toISOString(), opens: 0, gear: {}, branches: {}, bests: {}, rest: 60, hurt: {}, day: null, sessions: [], weights: [], load: {}, fights: [], backup: "", badges: {}, goal: null, goals: [], short: false, fast: {}, skipMax: "", skipEasy: "", seenMax: "" }; }
 const goodWeight = n => typeof n === "number" && n >= 50 && n <= 700;
 const tidyGoal = g => { g = obj(g); return DATA.moves[g.id] && [1, 3, 5].includes(g.sets) && Number.isInteger(g.n) && g.n > 0 && g.n < 1000 && !isNaN(Date.parse(g.start)) && !isNaN(Date.parse(g.end)) ? { id: g.id, sets: g.sets, n: g.n, from: Number.isInteger(g.from) && g.from >= 0 ? g.from : 0, start: g.start, end: g.end, done: isNaN(Date.parse(g.done)) ? "" : g.done } : null; };
-const flags = x => ({ ...(Number.isInteger(x.aim) && x.aim > 0 ? { aim: x.aim } : {}), ...(x.lite === true ? { lite: true } : {}), ...(x.vary === true ? { vary: true } : {}), ...(x.goal === true ? { goal: true } : {}), ...(DATA.pace[x.pace] ? { pace: x.pace } : {}), ...(x.test === true ? { test: true } : {}), ...(x.band === true ? { band: true } : {}), ...(x.drop === true ? { drop: true } : {}), ...(Number.isInteger(x.next) && x.next > 0 && x.next < 1000 ? { next: x.next } : {}), ...(DATA.moves[x.with] && Array.isArray(x.plus) ? { with: x.with, plus: Array.from(x.plus, n => Number.isInteger(n) && n > 0 && n < 1000 ? n : 0).slice(0, 9) } : {}), ...(x.easy === true ? { easy: true } : {}), ...(x.paced === true ? { paced: true } : {}), ...(x.quick === true ? { quick: true } : {}), ...(Number.isInteger(x.rest) && x.rest >= 15 && x.rest <= 300 ? { rest: x.rest } : {}) });
+const flags = x => ({ ...(Number.isInteger(x.aim) && x.aim > 0 ? { aim: x.aim } : {}), ...(x.lite === true ? { lite: true } : {}), ...(x.vary === true ? { vary: true } : {}), ...(x.goal === true ? { goal: true } : {}), ...(DATA.pace[x.pace] ? { pace: x.pace } : {}), ...(x.test === true ? { test: true } : {}), ...(x.band === true ? { band: true } : {}), ...(x.climb === true ? { climb: true } : {}), ...(DATA.max.tempo[x.tempo] ? { tempo: x.tempo } : {}), ...(x.warmed === true ? { warmed: true } : {}), ...(Array.isArray(x.warm) && x.warm.length ? { warm: x.warm.filter(w => DATA.moves[obj(w).id] && Number.isInteger(w.n) && w.n > 0 && w.n < 1000).slice(0, 9).map(w => ({ id: w.id, n: w.n })) } : {}), ...(x.drop === true ? { drop: true } : {}), ...(Number.isInteger(x.next) && x.next > 0 && x.next < 1000 ? { next: x.next } : {}), ...(DATA.moves[x.with] && Array.isArray(x.plus) ? { with: x.with, plus: Array.from(x.plus, n => Number.isInteger(n) && n > 0 && n < 1000 ? n : 0).slice(0, 9) } : {}), ...(x.easy === true ? { easy: true } : {}), ...(x.paced === true ? { paced: true } : {}), ...(x.quick === true ? { quick: true } : {}), ...(Number.isInteger(x.rest) && x.rest >= 15 && x.rest <= 300 ? { rest: x.rest } : {}) });
 // one move inside a workout, or null if it makes no sense
 function tidyItem(x) {
   x = obj(x); if (!DATA.branches[x.track] || !DATA.moves[x.for] || x.id !== null && !DATA.moves[x.id]) return null;
@@ -1395,7 +1405,7 @@ function readable() {
     levels: Object.entries(DATA.branches).map(([id, b]) => ({ track: b.name, level: state.branches[id].level, of: b.levels.length, moves: state.branches[id].level ? b.levels[state.branches[id].level - 1].map(nm) : [], sessionsAtTarget: hitsOf(id) })),
     ranks: Object.entries(state.bests).filter(([id]) => rankOf(id)).map(([id, b]) => ({ move: nm(id), muscle: DATA.muscles[DATA.moves[id].muscle].name, rank: rankName(rankOf(id)), bestSet: bestSet(id), bestInAll3Sets: b.three || null, unit: U(id) })),
     explosiveBests: Object.entries(state.fast).map(([id, n]) => ({ move: nm(id), reps: n })),
-    workouts: state.sessions.map(x => ({ start: on(x.start), end: on(x.end), bodyWeightLb: x.lb || null, estimatedLoadLb: Math.round(loadOf(x)) || null, ...(x.max ? { maxDay: x.max } : {}), ...(x.easy ? { easyWeek: true } : {}), moves: x.items.map(it => ({ track: DATA.branches[it.track].name, level: it.level, move: nm(it.id || it.for), ...(it.id !== it.for ? { plannedMove: nm(it.for) } : {}), sets: it.sets, plannedSets: it.left, unit: U(it.id || it.for), ...(it.sets.length ? {} : { skipped: true }), ...(it.hurt ? { stoppedForPain: true } : {}), ...(it.lite ? { lighterAfterMuayThai: true } : {}), ...(it.vary ? { sideSkillForVariety: true } : {}), ...(it.goal ? { towardMonthlyGoal: true } : {}), ...(it.test ? { maxTest: true, ...(toFail(it.id) ? { toFailure: true } : {}) } : {}), ...(it.drop ? { switchedToEasier: true } : {}), ...((it.plus || []).some(Boolean) ? { easierFinish: { move: nm(it.with), perSet: it.plus } } : {}), ...(it.easy ? { light: true } : {}), ...(it.band ? { extraSetsWithBand: true } : {}), ...(it.pace ? { pace: DATA.pace[it.pace].name.toLowerCase() } : {}), ...(it.paced ? { usedPacer: true } : {}), ...(it.quick ? { rushed: true } : {}) })) })),
+    workouts: state.sessions.map(x => ({ start: on(x.start), end: on(x.end), bodyWeightLb: x.lb || null, estimatedLoadLb: Math.round(loadOf(x)) || null, ...(x.max ? { maxDay: x.max } : {}), ...(x.easy ? { easyWeek: true } : {}), moves: x.items.map(it => ({ track: DATA.branches[it.track].name, level: it.level, move: nm(it.id || it.for), ...(it.id !== it.for ? { plannedMove: nm(it.for) } : {}), sets: it.sets, plannedSets: it.left, unit: U(it.id || it.for), ...(it.sets.length ? {} : { skipped: true }), ...(it.hurt ? { stoppedForPain: true } : {}), ...(it.lite ? { lighterAfterMuayThai: true } : {}), ...(it.vary ? { sideSkillForVariety: true } : {}), ...(it.goal ? { towardMonthlyGoal: true } : {}), ...(it.test ? { maxTest: true, ...(toFail(it.id) ? { toFailure: true } : {}) } : {}), ...(it.tempo ? { tempoMax: it.tempo === "slowest" ? "slowest single rep, in seconds" : "most reps at 10 seconds up" } : {}), ...(it.warm ? { warmUp: it.warm.map(w => ({ move: nm(w.id), amount: w.n, unit: U(w.id) })) } : {}), ...(it.drop ? { switchedToEasier: true } : {}), ...((it.plus || []).some(Boolean) ? { easierFinish: { move: nm(it.with), perSet: it.plus } } : {}), ...(it.easy ? { light: true } : {}), ...(it.band ? { extraSetsWithBand: true } : {}), ...(it.pace ? { pace: DATA.pace[it.pace].name.toLowerCase() } : {}), ...(it.paced ? { usedPacer: true } : {}), ...(it.quick ? { rushed: true } : {}) })) })),
     weighIns: state.weights.map(x => ({ date: on(x.on), lb: x.lb })),
     monthlyGoals: [...state.goals, ...(state.goal ? [state.goal] : [])].map(g => ({ move: nm(g.id), target: goalText(g), from: on(g.start), to: on(g.end), reached: g.done ? on(g.done) : null, bestSoFar: goalBest(g) })),
     muayThai: state.fights.map(on),
@@ -1483,7 +1493,7 @@ function showSheet(keep) {
     ${locked(mid) || hurts(mid) ? "" : `<div class="target">${rankName(r)}${r ? `<span class="rare">${rarity(mid, r)}</span>` : ""}</div>
     <p>${r < 15 ? `Next: ${rankName(r + 1)} at ${needs(mid, r + 1)}${m.side ? ", each side" : ""}. <strong>${rarity(mid, r + 1)}.</strong>` : "Top rank. Nothing left to climb here."}</p>
     ${best ? `<p class="soft">Best: ${[best.one && unit(mid, best.one) + " in one set", best.three && `3 x ${best.three}`].filter(Boolean).join(", ")}</p>` : ""}
-    ${bandBest(mid) ? `<p class="soft">Best with a band: ${unit(mid, bandBest(mid))}</p>` : ""}${fastBest(mid) ? `<p class="soft">Explosive best: ${unit(mid, fastBest(mid))}</p>` : DATA.fast[mid] && !canFast(mid) && !locked(mid) ? `<p class="soft">Explosive sets open at ${Object.entries(DATA.fast[mid]).map(([m, n]) => `${unit(m, n)}${m === mid ? "" : ` of ${DATA.moves[m].name}`}`).join(" and ")} at a normal pace.</p>` : ""}
+    ${tempoBest(mid, "slowest") ? `<p class="soft">Slowest rep: ${tempoBest(mid, "slowest")} sec</p>` : ""}${tempoBest(mid, "set") ? `<p class="soft">10-second reps: ${tempoBest(mid, "set")}</p>` : ""}${bandBest(mid) ? `<p class="soft">Best with a band: ${unit(mid, bandBest(mid))}</p>` : ""}${fastBest(mid) ? `<p class="soft">Explosive best: ${unit(mid, fastBest(mid))}</p>` : DATA.fast[mid] && !canFast(mid) && !locked(mid) ? `<p class="soft">Explosive sets open at ${Object.entries(DATA.fast[mid]).map(([m, n]) => `${unit(m, n)}${m === mid ? "" : ` of ${DATA.moves[m].name}`}`).join(" and ")} at a normal pace.</p>` : ""}
     <div class="log"><h3>Log a result</h3>
       <div class="pair"><button data-sets="1" aria-pressed="${open.sets === 1}">One set</button><button data-sets="3" aria-pressed="${open.sets === 3}">Same in all 3 sets</button>${canFast(mid) ? `<button data-sets="9" aria-pressed="${open.sets === 9}">Explosive</button>` : ""}</div>${open.sets === 9 ? `<p class="soft">${DATA.pace.fast.say}. These have their own best and don't change your rank.</p>` : ""}
       <div class="count" data-hold="${isHold(m) ? 1 : 0}"><button data-add="-1" aria-label="Less">&minus;</button><label><input id="count" type="number" inputmode="numeric" min="1" max="999" value="${open.n}"><span class="soft">${isHold(m) ? "seconds" : "reps"}${m.side ? " each side" : ""}</span></label><button data-add="1" aria-label="More">+</button></div>
@@ -1564,10 +1574,14 @@ function fastFromToday(id) {
   const n = Math.max(state.day.wasFast[id] || 0, ...state.day.items.filter(x => x.id === id && x.pace === "fast").flatMap(x => x.sets), 0);
   if (n) state.fast[id] = n; else delete state.fast[id];
 }
+const kindOf = x => x.band ? "band" : x.pace === "fast" ? "fast" : x.tempo || ""; // each kind keeps its own best
+const inSecs = x => isHold(DATA.moves[x.id]) || x.tempo === "slowest";
+const showSets = x => x.tempo === "slowest" ? `${x.sets.join(", ")} sec for one rep` : setsText(x.id, x.sets) + (x.tempo ? " at 10 seconds up" : "");
+const tempoBest = (id, t) => Math.max(0, ...[...state.sessions, ...(state.day ? [state.day] : [])].flatMap(s => s.items.filter(x => x.tempo === t && x.id === id).flatMap(x => x.sets)));
 const bandBest = id => Math.max(0, ...[...state.sessions, ...(state.day ? [state.day] : [])].flatMap(s => s.items.filter(x => x.band && x.id === id).flatMap(x => x.sets)));
 const bandKind = id => state.gear.band && words(DATA.band.help).includes(id) ? "help" : state.gear.band && words(DATA.band.resist).includes(id) ? "resist" : "";
-function lastTime(id, fast = false, band = false) {
-  for (let i = state.sessions.length - 1; i >= 0; i--) { const it = state.sessions[i].items.find(x => x.id === id && x.sets.length && (x.pace === "fast") === fast && !!x.band === band); if (it) return { sets: it.sets, on: state.sessions[i].start }; }
+function lastTime(id, kind = "") {
+  for (let i = state.sessions.length - 1; i >= 0; i--) { const it = state.sessions[i].items.find(x => x.id === id && x.sets.length && kindOf(x) === kind); if (it) return { sets: it.sets, on: state.sessions[i].start }; }
   return null;
 }
 // a new best from anywhere counts in the ranks, and today's typo fixes won't undo it
@@ -1579,7 +1593,7 @@ function raise(id, k, n) {
 const best3 = (sets, k = 3) => [...sets].sort((a, b) => b - a)[k - 1] || 0; // what you hit in at least 3 sets
 function bestsFromToday(id) {
   const b = { ...state.day.was[id] };
-  for (const it of state.day.items) if (it.id === id && it.sets.length && it.pace !== "fast" && !it.band) { b.one = Math.max(b.one, ...it.sets); if (it.sets.length > 2) b.three = Math.max(b.three, best3(it.sets)); }
+  for (const it of state.day.items) if (it.id === id && it.sets.length && !kindOf(it)) { b.one = Math.max(b.one, ...it.sets); if (it.sets.length > 2) b.three = Math.max(b.three, best3(it.sets)); }
   if (b.one || b.three) state.bests[id] = b; else delete state.bests[id];
 }
 
@@ -1587,7 +1601,7 @@ function bestsFromToday(id) {
 const weight = () => state.weights.length ? state.weights[state.weights.length - 1].lb : 0;
 const share = id => state.load[id] || DATA.load[id];
 const lbs = n => `${Math.round(n).toLocaleString()} lb`;
-const loadOf = s => s.lb ? s.items.reduce((sum, x) => sum + (DATA.load[x.id] ? x.sets.reduce((a, b) => a + b, 0) * share(x.id) / 100 * s.lb : 0), 0) : 0;
+const loadOf = s => s.lb ? s.items.reduce((sum, x) => sum + (DATA.load[x.id] && x.tempo !== "slowest" ? x.sets.reduce((a, b) => a + b, 0) * share(x.id) / 100 * s.lb : 0), 0) : 0;
 const hoursSince = iso => (Date.now() - Date.parse(iso)) / 36e5;
 const lastFight = () => [...state.fights].reverse().find(f => hoursSince(f) >= 0 && hoursSince(f) < DATA.fight.hours);
 const lite = track => DATA.fight.tracks.includes(track) && !!lastFight();
@@ -1646,7 +1660,7 @@ const buildTo = m => exitOf(m)[0];
 // a training week has 2 or more workouts
 const trainWeeks = from => Object.entries(state.sessions.filter(s => Date.parse(s.end) >= from).reduce((w, s) => { const k = weekOf(s.start); w[k] = (w[k] || 0) + 1; return w; }, {})).filter(([, n]) => n > 1).length;
 const isTop = id => state.branches[id].level === DATA.branches[id].levels.length;
-const bigTests = (id, m) => state.sessions.filter(s => Date.parse(s.end) >= Date.parse(state.branches[id].since) && s.items.some(x => x.test && x.id === m && !x.quick && Math.max(0, ...x.sets) >= buildTo(m) * DATA.max.exitTimes)).length; // a huge all-out set counts as one session at the build target
+const bigTests = (id, m) => state.sessions.filter(s => Date.parse(s.end) >= Date.parse(state.branches[id].since) && s.items.some(x => x.test && !x.tempo && x.id === m && !x.quick && Math.max(0, ...x.sets) >= buildTo(m) * DATA.max.exitTimes)).length; // a huge all-out set counts as one session at the build target
 function stage(id) { // where you are on this level
   const ms = DATA.branches[id].levels[state.branches[id].level - 1], all = atLevel(id), N = DATA.rules.sessions;
   const hits = all.filter(s => isHit(id, s.items)).length, exits = ms.map(m => all.filter(s => s.items.some(x => x.id === m && !x.quick && hitTarget(x, buildTo(m)))).length + bigTests(id, m));
@@ -1707,7 +1721,7 @@ const goalText = g => `${DATA.moves[g.id].name}, ${g.sets === 1 ? unit(g.id, g.n
 function goalBest(g) { // your best so far, counted the way the goal is
   if (g.sets === 1) return bestSet(g.id);
   const b = g.sets === 3 ? obj(state.bests[g.id]).three || 0 : 0;
-  return Math.max(b, ...state.sessions.flatMap(s => s.items.filter(x => x.id === g.id && x.pace !== "fast" && !x.band).map(x => best3(x.sets, g.sets))), 0);
+  return Math.max(b, ...state.sessions.flatMap(s => s.items.filter(x => x.id === g.id && !kindOf(x)).map(x => best3(x.sets, g.sets))), 0);
 }
 function goalNeeds(id, seen = []) { // every requirement behind a move, however deep
   if (seen.includes(id)) return []; seen.push(id);
@@ -1813,7 +1827,8 @@ const trackOf = id => DATA.muscles[DATA.moves[id].muscle].track;
 const recentFast = id => state.sessions.some(s => hoursSince(s.end) < DATA.explosive.gapHours && s.items.some(x => x.pace === "fast" && x.sets.length && DATA.moves[x.id].muscle === DATA.moves[id].muscle)) || !!lastFight() && ["quads", "hams", "calves"].includes(DATA.moves[id].muscle);
 const fastItem = (track, id, more = {}) => ({ track, level: state.branches[track].level || 1, for: id, id, sets: [], left: DATA.explosive.sets, aim: DATA.explosive.reps, rest: DATA.explosive.rest, pace: "fast", ...more });
 const dayType = () => DATA.days[state.sessions.length % DATA.days.length];
-const cycle = x => x.pace ? DATA.pace[x.pace].count.reduce((a, b) => a + b) : 3;
+const countOf = x => x.tempo ? DATA.max.tempo[x.tempo].count : x.pace && DATA.pace[x.pace].count;
+const cycle = x => countOf(x) ? countOf(x).reduce((a, b) => a + b) : 3;
 function addPace(x) { // gives a planned move its pace for today
   if (!x.id || x.pace || !hasPace(x.id)) return x;
   if (ownCount(x.id)) return { ...x, pace: "slow" };
@@ -1867,11 +1882,27 @@ function testMove(area) { // the goal move if it belongs here, else your main mo
 }
 const steady = x => x.id && hasPace(x.id) ? { ...x, pace: ownCount(x.id) ? "slow" : "standard" } : x;
 function easyItem(track, m, sets, n) { const to = today(m); return steady({ track, level: state.branches[track].level, for: m, id: to, sets: [], left: sets, easy: true, ...(to ? { aim: Math.max(1, Math.round(n)) } : {}) }); }
+const jointsOf = id => { const J = DATA.max.warm.joints, a = words(J[DATA.moves[id].muscle] || J[WHERE[id].level ? WHERE[id].branch : trackOf(id)]), out = []; for (let i = 0; i < a.length; i += 2) if (a[i] !== id && fits(a[i])) out.push({ id: a[i], n: +a[i + 1] }); return out; };
+function rampFor(id) { // the warm-up steps before a max test: [{ id, n, rest }]
+  const W = DATA.max.warm, best = obj(state.day && state.day.was[id] || state.bests[id]).one || 0, out = [];
+  if (best >= W.few) for (const x of W.shares) out.push({ id, n: Math.min(W.most, Math.max(1, Math.round(best * x))) });
+  else {
+    let e = gentler(id); while (e && ownCount(e)) e = gentler(e); // slow lowering would tire you out
+    if (e) out.push({ id: e, n: isHold(DATA.moves[e]) ? 10 : 5 });
+    if (best > 1) out.push({ id, n: best > 3 ? 2 : 1 });
+  }
+  out.push(...jointsOf(id).filter(x => !out.some(y => y.id === x.id)));
+  if (!out.length) out.push({ id, n: isHold(DATA.moves[id]) ? 5 : 3 });
+  return out.map((x, i) => ({ ...x, rest: i === out.length - 1 ? W.last : W.rest }));
+}
+const warming = it => it.test && !it.warmed && !it.sets.length ? rampFor(it.id)[(it.warm || []).length] : null; // the step you're on
+const fullGoal = x => x.left > 2 && !x.climb; // a goal of several sets, tested as all of them
 function maxDay(n) {
   const D = DATA.max.days[n - 1], odd = Math.floor(state.sessions.filter(s => s.max === 2).length) % 2, L = DATA.max.light;
   const tests = D.test.flatMap(a => { const pair = words(a), order = odd ? pair.slice().reverse() : pair; return order.map(testMove).filter(Boolean).slice(0, 1); }).map(m => {
     const g = state.goal, full = g && g.id === m && !g.done && !goalOver() && g.sets > 1, W = WHERE[m], track = W.level ? W.branch : trackOf(m);
-    return steady({ track, level: state.branches[track].level || 1, for: m, id: m, sets: [], left: full ? g.sets : isHold(DATA.moves[m]) || DATA.moves[m].target === "skill" ? DATA.max.tries : 1, aim: full ? g.n : bestSet(m) + 1, rest: DATA.max.rest, test: true });
+    const climb = !full && words(DATA.max.climb.targets).includes(DATA.moves[m].target), best = bestSet(m); // no pace: max reps go at your own speed
+    return { track, level: state.branches[track].level || 1, for: m, id: m, sets: [], left: full ? g.sets : 1, aim: full ? g.n : climb ? best || Math.ceil(aim(m) / 2) : best + 1, rest: DATA.max.rest, test: true, ...(climb ? { climb: true } : {}) };
   });
   const light = Object.keys(DATA.branches).filter(t => state.branches[t].level && !D.test.includes(t)).flatMap(t => DATA.branches[t].levels[state.branches[t].level - 1].filter(m => !D.covers.includes(DATA.moves[m].muscle)).map(m => easyItem(t, m, L.sets, Math.min(aim(today(m) || m), bestSet(today(m) || m) || aim(m)) * L.share)));
   return [...tests, ...light];
@@ -1880,18 +1911,18 @@ const easyDay = () => Object.keys(DATA.branches).filter(t => state.branches[t].l
 const kindNow = () => state.day ? dayFlags(state.day) : weekKind();
 function weekCard() { // what kind of day today is, or what's coming
   const k = weekKind(), left = maxLeft();
-  if (k.max) return `<div class="note"><p><strong>Max week, day ${4 - left.length} of 3: ${DATA.max.days[k.max - 1].name}.</strong> Go all out on the tests, then keep everything else light. The results steer next month.</p><button class="text" data-week="skipMax">Skip max week</button></div>`;
+  if (k.max) return `<div class="note"><p><strong>Max week, day ${4 - left.length} of 3: ${DATA.max.days[k.max - 1].name}.</strong> Each test has its own warm-up steps, then you go for a max. Everything else is light. The results steer next month.</p><button class="text" data-week="skipMax">Skip max week</button></div>`;
   if (k.wait) return `<div class="note"><p><strong>Your next max day can wait.</strong> It tests ${left.includes(2) ? "legs" : "calves"}, and Muay Thai already worked them. This is a normal workout. The max day comes up once ${DATA.fight.hours} hours have passed.</p></div>`;
   if (k.easy) return `<div class="note"><p><strong>Easy week, planned.</strong> 2 lighter sets of everything, so you come back fresh. This happens about every ${DATA.easy.after} training weeks, and your ranks stay.</p><button class="text" data-week="skipEasy">Skip it and train as normal</button></div>`;
   const busy = perWeek()[weekOf(Date.now())] > 1 ? 1 : 0, last = maxRound().pop(), n = DATA.max.after - trainWeeksAfter(later(last && last.end, state.skipMax)) - busy, e = easyDue() - busy;
   return `<p class="soft">${n > 0 ? `Max week comes after ${n} more training ${n === 1 ? "week" : "weeks"}.` : "Max week starts next week."}${e < 2 ? ` An easy week follows ${e > 0 ? "soon after" : "right after"}. You can skip it.` : ""}</p>`;
 }
-const testBest = x => x.sets.length ? x.left > 2 ? best3(x.sets, x.left) : Math.max(...x.sets) : 0;
+const testBest = x => x.sets.length ? fullGoal(x) ? best3(x.sets, x.left) : Math.max(...x.sets) : 0;
 function maxResults() { // after the third day: what you hit, and where to go next
   const R = maxRound(), last = R[R.length - 1]; if (R.length < 3 || Date.now() - Date.parse(last.end) > DATA.max.keepDays * 864e5 || Date.parse(state.seenMax) >= Date.parse(last.end)) return "";
   const before = state.sessions.filter(s => s.max && Date.parse(s.end) < Date.parse(R[0].start)), T = R.flatMap(s => s.items.filter(x => x.test && x.sets.length));
-  const rows = T.map(x => { const old = before.flatMap(s => s.items.filter(y => y.test && y.id === x.id && y.sets.length && y.left === x.left)).pop(), d = old ? testBest(x) - testBest(old) : 0;
-    return `<li><b>${DATA.moves[x.id].name}</b><span>${setsText(x.id, x.sets)}</span><span class="soft">${!old ? "First max test" : d > 0 ? `Up ${d} since your last max week` : d ? `Down ${-d} since your last max week` : "Same as your last max week"}</span></li>`; });
+  const rows = T.map(x => { const old = before.flatMap(s => s.items.filter(y => y.test && y.id === x.id && kindOf(y) === kindOf(x) && y.sets.length && fullGoal(y) === fullGoal(x))).pop(), d = old ? testBest(x) - testBest(old) : 0;
+    return `<li><b>${DATA.moves[x.id].name}</b><span>${showSets(x)}</span><span class="soft">${!old ? "First max test" : d > 0 ? `Up ${d} since your last max week` : d ? `Down ${-d} since your last max week` : "Same as your last max week"}</span></li>`; });
   const weak = T.filter(x => !DATA.branches[x.track].levels.flat().includes(x.id) || ["biceps", "triceps", "forearms", "calves"].includes(DATA.moves[x.id].muscle)).sort((a, b) => rankOf(a.id) - rankOf(b.id))[0], free = !state.goal || state.goal.done;
   return `<div class="goal"><h2>Max week results</h2><ul class="swaps">${rows.join("")}</ul>${free && weak ? `<p>${DATA.moves[weak.id].name} ranked lowest of your smaller areas, so it's a good goal for next month.</p><button class="big quiet" data-open="${weak.id}">Look at ${DATA.moves[weak.id].name}</button>` : ""}<button class="text" data-week="seenMax">Got it, hide this</button></div>`;
 }
@@ -1926,7 +1957,7 @@ const undone = it => it.id && it.sets.length < it.left && !hurts(it.id); // stil
 function replan() { // gear or a level changed mid-workout: redo only the tracks you haven't touched
   const D = state.day; if (!D) return;
   const here = D.items[D.at];
-  const touched = x => x.sets.length || x.id && hurts(x.id), key = x => x.test ? "test " + x.id : x.goal ? "goal" : x.track, mine = new Set(D.items.filter(touched).map(key)); // keep areas you've started
+  const touched = x => x.sets.length || (x.warm || []).length || x.id && hurts(x.id), key = x => x.test ? "test " + x.id : x.goal ? "goal" : x.track, mine = new Set(D.items.filter(touched).map(key)); // keep areas you've started
   const all = [...D.items.filter(x => mine.has(key(x))), ...planDay().filter(x => !mine.has(key(x)))], order = x => x.test ? -2 : x.goal || x.pace === "fast" ? -1 : Object.keys(DATA.branches).indexOf(x.track);
   D.items = all.sort((a, b) => order(a) - order(b));
   const same = D.items.findIndex(x => here && x.for === here.for && (x === here || !here.sets.length));
@@ -1961,22 +1992,23 @@ function look() {
   const D = state.day, it = D.items[D.at];
   if (!it) return null;
   if (!cur || cur.at !== D.at) cur = { at: D.at, set: it.sets.length, n: 0 };
-  if (!cur.n) { const l = it.id && lastTime(it.id, it.pace === "fast", !!it.band); cur.n = it.sets[cur.set] || it.next || l && l.sets[cur.set] || it.sets[cur.set - 1] || (it.id ? it.aim || aim(it.id) : 1); }
+  if (!cur.n) { const l = it.id && lastTime(it.id, kindOf(it)); cur.n = it.sets[cur.set] || it.next || it.climb && it.aim || l && l.sets[cur.set] || it.sets[cur.set - 1] || (it.id ? it.aim || aim(it.id) : 1); }
   return it;
 }
 const restRow = () => `<div class="rest-set"><span>Rest between sets</span><button data-rest="-15" aria-label="Less rest">&minus;</button><b>${mmss(state.rest)}</b><button data-rest="15" aria-label="More rest">+</button></div>`;
 const plusText = it => { const n = (it.plus || []).reduce((a, b) => a + b, 0); return n ? `, plus ${unit(it.with, n)} of ${DATA.moves[it.with].name}` : ""; };
-const summary = s => `<ul class="swaps">${s.items.map(it => `<li><b>${DATA.moves[it.id || it.for].name}</b><span>${it.sets.length ? setsText(it.id, it.sets) + plusText(it) + (it.pace && it.pace !== "standard" ? `, ${DATA.pace[it.pace].name.toLowerCase()}` : "") + (it.band ? ", with a band" : "") : "Skipped"}</span>${it.hurt ? `<span class="soft">Stopped because it hurt</span>` : ""}</li>`).join("")}</ul>`;
+const summary = s => `<ul class="swaps">${s.items.map(it => `<li><b>${DATA.moves[it.id || it.for].name}</b><span>${it.sets.length ? showSets(it) + plusText(it) + (it.pace && it.pace !== "standard" ? `, ${DATA.pace[it.pace].name.toLowerCase()}` : "") + (it.band ? ", with a band" : "") : "Skipped"}</span>${it.hurt ? `<span class="soft">Stopped because it hurt</span>` : ""}</li>`).join("")}</ul>`;
 
 /* The day's grouping: one level from every track, so every session is full body */
-const planMins = day => (day.some(x => x.test) ? DATA.max.warm : 0) + Math.round(day.reduce((n, x) => { // rough: 3 seconds a rep, both sides, plus rest and getting set
+const planMins = day => Math.round(day.reduce((n, x) => { // rough: 3 seconds a rep, both sides, plus rest and getting set
   if (!x.id) return n; const M = DATA.moves[x.id], a = x.aim || aim(x.id);
-  return n + x.left * ((isHold(M) ? a : a * cycle(x)) * (M.side ? 2 : 1) + (x.rest || state.rest) + 15); }, 0) / 60);
+  if (x.test && !x.warmed) n += rampFor(x.id).reduce((t, w) => t + w.rest + w.n * (isHold(DATA.moves[w.id]) ? 1 : 3) + 10, 0);
+  return n + x.left * ((inSecs(x) ? a : a * cycle(x)) * (M.side ? 2 : 1) + (x.rest || state.rest) + 15); }, 0) / 60);
 const toFail = id => !words(DATA.noFail).includes(id);
 const failText = id => toFail(id) ? `go to failure. Stop when you can't ${isHold(DATA.moves[id]) ? "hold it cleanly" : "do another clean rep"}` : "stop just short of failure, before you'd fall or lose the position";
-const testText = x => x.left > 2 ? `${x.left} x ${x.aim}, your goal${toFail(x.id) ? ", last set to failure" : ""}` : `${toFail(x.id) ? "To failure" : "All out, stop just short"}${x.left > 1 ? `, ${x.left} tries` : ""}. ${bestSet(x.id) ? `Beat ${unit(x.id, bestSet(x.id))}` : "Set your first mark"}`;
+const testText = x => x.climb ? `Work up to a max. ${bestSet(x.id) ? "Match" : "Start at"} ${unit(x.id, x.aim)}, then go past it` : fullGoal(x) ? `${x.left} x ${x.aim}, your goal${toFail(x.id) ? ", last set to failure" : ""}` : `${toFail(x.id) ? "To failure" : "All out, stop just short"}${x.left > 1 ? `, ${x.left} tries` : ""}. ${bestSet(x.id) ? `Beat ${unit(x.id, bestSet(x.id))}` : "Set your first mark"}`;
 function planRow(x) {
-  const k = x.id || x.for, l = x.id && lastTime(x.id, x.pace === "fast"), M = DATA.moves[k];
+  const k = x.id || x.for, l = x.id && lastTime(x.id, kindOf(x)), M = DATA.moves[k];
   return `<li><button data-open="${k}">${svg("pic", drawFigure(k, FIGURES[k].slow ? .2 : 1), view(k))}<span><b>${M.name}</b><span>${x.test ? testText(x) : x.id ? `${x.left} x ${x.aim || aim(k)} ${isHold(M) ? "sec" : "reps"}${M.side ? " each side" : ""}${x.pace && x.pace !== "standard" ? `, ${DATA.pace[x.pace].name.toLowerCase()}` : ""}` : "Skipped today"}</span><span class="soft">${x.id !== x.for ? whyNot(x.for, x.id) : `${x.vary ? "Side skill for variety. " : ""}${l ? `Last time: ${setsText(k, l.sets)}` : muscles(k)}`}</span></span></button></li>`;
 }
 function drawWorkout() {
@@ -1999,11 +2031,15 @@ function drawWorkout() {
     (past ? `<h2 class="track">Last workout</h2><p class="soft">${shortDay(past.start)}, about ${mins(past)} min</p>${summary(past)}${loadOf(past) ? `<p>About <strong>${lbs(loadOf(past))}</strong> moved in push-ups, pull-ups and dips. <span class="soft">That's an estimate.</span></p>` : ""}` : "");
 }
 const mainFor = it => { const ms = DATA.branches[it.track].levels[it.level - 1], used = state.day.items.map(x => x.for); return ms.find(m => !used.includes(m)) || ms[0]; };
+const canTempo = it => it.test && !it.climb && !fullGoal(it) && hasPace(it.id) && !ownCount(it.id) && toFail(it.id);
+const tempoSay = { slowest: "one rep, as slowly as you can with perfect form. Start the timer, then stop it at the end", set: "as many reps as you can at 10 seconds up and 3 down. Stop when you can't keep the pace" };
 const paceRow = it => {
   if (!it.id || !hasPace(it.id)) return jump(it.id) && weight() > DATA.explosive.heavy ? `<p class="soft">Land softly, no drops from a height, and stop at ${DATA.explosive.landings} landings today.</p>` : "";
+  if (it.test) return !canTempo(it) || it.sets.length ? "" : `<div class="pair">${["", ...Object.keys(DATA.max.tempo)].map(t => `<button data-tempo="${t}" aria-pressed="${(it.tempo || "") === t}">${t ? DATA.max.tempo[t].name : "Normal"}</button>`).join("")}</div>`;
   const opts = ownCount(it.id) ? ["slow"] : ["slow", "standard", ...(canFast(it.id) ? ["fast"] : [])];
   return `<div class="pair">${opts.map(p => `<button data-pace="${p}" aria-pressed="${it.pace === p}" ${it.sets.length && it.pace !== p ? "disabled" : ""}>${DATA.pace[p].name}</button>`).join("")}</div>${it.pace ? `<p class="soft">${DATA.pace[it.pace].say}.</p>` : ""}`;
 };
+const warmList = it => { const at = (it.warm || []).length; return `<p><strong>Warm up, then max.</strong> Keep these easy.</p><ul class="rows warm">${rampFor(it.id).map((w, i) => `<li${i === at ? ` aria-current="step"` : ""}><button data-open="${w.id}"><i>${i < at ? "&#10003;" : i + 1}</i><span>${unit(w.id, w.n)}, ${DATA.moves[w.id].name}</span></button></li>`).join("")}</ul>`; };
 function drawLive() {
   const D = state.day, it = look(), stop = `<div class="pair"><button data-live="next">Next move</button><button data-live="finish">Finish workout</button></div>`;
   const steps = `<div class="steps">${D.items.map((x, i) => { const s = !x.id || hurts(x.id) ? "&ndash;" : x.sets.length >= x.left ? "&#10003;" : i + 1; return `<button data-go="${i}" class="${s === i + 1 ? "" : "over"}"${i === D.at ? ` aria-current="step"` : ""} aria-label="${DATA.moves[x.id || x.for].name}, ${x.sets.length} of ${x.left} sets">${s}</button>`; }).join("")}</div>`;
@@ -2012,14 +2048,14 @@ function drawLive() {
     $("workout").innerHTML = `${steps}<h1>${left ? "End of the list" : "That's everything"}</h1><p>${left ? `${left} ${left === 1 ? "move has" : "moves have"} sets left. Tap its number above to go back.` : "Nice work. Finish to save it."}</p>${summary({ items: D.items.map(x => ({ ...x, hurt: x.id && hurts(x.id) })) })}<div class="dock"><button class="big log1" data-live="finish">Finish workout</button></div>`;
     return;
   }
-  const id = it.id || it.for, M = DATA.moves[id], sore = it.id && hurts(it.id), l = it.id && lastTime(it.id, it.pace === "fast", !!it.band), alt = sore && gentler(it.id, D.items.map(x => x.id)), more = cur.set < it.left;
+  const id = it.id || it.for, M = DATA.moves[id], sore = it.id && hurts(it.id), l = it.id && lastTime(it.id, kindOf(it)), alt = sore && gentler(it.id, D.items.map(x => x.id)), more = cur.set < it.left;
   $("workout").innerHTML = `${steps}<div class="where"><span class="soft">${it.band ? (bandKind(it.id) === "resist" ? "Extra sets, band adding load" : "Extra sets, band helping") : it.test ? "Max test" : it.easy ? `${DATA.branches[it.track].name}, light today` : it.goal ? "Toward your goal" : it.pace === "fast" ? "Speed work" : it.vary ? `${DATA.branches[it.track].name}, for variety` : `${DATA.branches[it.track].name} level ${it.level}`}</span>${it.id && !sore ? `<button data-live="hurt">This hurts</button>` : ""}</div><h1 class="live">${M.name}</h1>
     ${it.id !== it.for ? `<p class="soft">${whyNot(it.for, it.id, it)}</p>` : ""}` +
     (sore ? `<div class="note" role="status"><p><strong>Stopped for today.</strong> ${it.sets.length ? "The sets you did are saved. " : ""}${M.name} comes back tomorrow.</p>
         ${alt ? `<p>Easier option: <strong>${DATA.moves[alt].name}</strong>. Leave it too if it hurts.</p><button class="big" data-live="swap">Do ${DATA.moves[alt].name}</button>` : "<p>There's no easier version you can do today, so skip this one.</p>"}
         <button class="text" data-live="unhurt">Tapped by mistake? Undo</button></div>`
     : !it.id ? "" : `<div class="sets">${Array.from({ length: it.left }, (_, i) => `<button data-set="${i}" ${i > it.sets.length ? "disabled" : ""} aria-pressed="${i === cur.set}" class="${it.sets[i] ? "got" : ""}"><span>Set ${i + 1}</span><b>${it.sets[i] ? it.sets[i] + ((it.plus || [])[i] ? `<small>+${it.plus[i]}</small>` : "") : "&ndash;"}</b></button>`).join("")}</div>
-      ${it.test && !it.sets.length ? `<p class="soft">Warm up first: an easy set of ${gentler(it.id, []) ? DATA.moves[gentler(it.id, [])].name : "something gentler"}, then ${isHold(M) ? "10 seconds" : "5 reps"} of this, then rest 2 minutes.</p>` : ""}${it.test && cur.set === it.left - 1 ? `<p><strong>${it.left > 1 ? "Last set" : "One set"}:</strong> ${failText(it.id)}.</p>` : ""}${paceRow(it)}<div class="facts"><div><span class="soft">Target</span><b>${it.test && it.left < 3 ? (toFail(id) ? "Failure" : "All out") : `${it.left} x ${it.aim || aim(id)}${isHold(M) ? " sec" : ""}`}</b>${M.side ? `<span class="soft">each side, log the weaker</span>` : ""}</div><div><span class="soft">Last time</span><b>${l ? l.sets.join(", ") : "None yet"}</b>${l ? `<span class="soft">${shortDay(l.on)}</span>` : ""}</div></div>
+      ${warming(it) ? warmList(it) : ""}${it.test && !warming(it) && it.climb && more ? `<p><strong>Attempt ${cur.set + 1} of up to ${DATA.max.climb.tries}:</strong> ${unit(it.id, it.aim)}, clean. Hit it and the next one goes up a little.</p>` : it.test && !warming(it) && cur.set === it.left - 1 ? `<p><strong>${it.left > 1 ? "Last set" : "One set"}:</strong> ${it.tempo ? tempoSay[it.tempo] : failText(it.id) + ". No pacer, go at your own speed"}.</p>` : ""}${warming(it) ? "" : paceRow(it)}<div class="facts"><div><span class="soft">Target</span><b>${it.climb ? unit(id, it.aim) : it.tempo ? (it.tempo === "slowest" ? "Longest rep" : "Most reps") : it.test && it.left < 3 ? (toFail(id) ? "Failure" : "All out") : `${it.left} x ${it.aim || aim(id)}${isHold(M) ? " sec" : ""}`}</b>${M.side ? `<span class="soft">each side, log the weaker</span>` : ""}</div><div><span class="soft">Last time</span><b>${l ? l.sets.join(", ") : "None yet"}</b>${l ? `<span class="soft">${shortDay(l.on)}</span>` : ""}</div></div>
       ${it.next && !miss ? `<p><strong>Aim for ${it.next} this set.</strong> <button class="text" style="display:inline" data-live="asplanned">Stick with ${it.aim}</button></p>` : ""}
       <button class="figure" data-open="${id}" aria-label="How to do it"><svg class="stage" viewBox="${view(id)}" aria-hidden="true"></svg></button>
       ${it.vary ? `<button class="big quiet" data-live="main">Do ${nameOf([mainFor(it)])} instead</button>` : ""}
@@ -2035,11 +2071,13 @@ function dock(it, M, more, sore) {
   const D = state.day;
   if (miss && miss.at === D.at && finisher(it.id) && !sore) return missDock(it);
   if (D.rest && !it.sets[cur.set]) return `<div class="clock"><span>Rest</span><b id="left" role="timer"></b></div><div class="pair"><button data-live="less">&minus;15</button><button data-live="more">+15</button><button data-live="go" class="go">Skip rest</button></div>`;
+  const w = !sore && it.id && warming(it);
+  if (w) return `<p><strong>Warm-up ${(it.warm || []).length + 1} of ${rampFor(it.id).length}:</strong> ${unit(w.id, w.n)}, ${DATA.moves[w.id].name}</p><div class="pair" style="margin:0"><button class="log1" data-live="warmskip">Skip</button><button class="log1 go" data-live="warmdone">Done</button></div>`;
   if (holdT0) return `<div class="clock"><span id="holdsay">Get ready</span><b id="held" role="timer"></b></div><button class="big log1" data-live="stophold">Stop</button>`;
   if (!it.id || sore || !more) return `<button class="big log1" data-live="next">${sore ? "Skip it" : "Next move"}</button>`;
   if (beat0) return `<div class="clock"><span id="phase">Get ready</span><b id="reps" role="timer"></b></div><div class="beat"><i id="beatbar"></i></div><button class="big log1" data-live="stopbeat">Stop</button>`;
   if (rush) return `<p><strong>That was quick for ${cur.n} ${DATA.pace[it.pace].name.toLowerCase()} reps.</strong> Did you rush them?</p><div class="pair" style="margin:0"><button class="log1" data-live="rushed">Yes, rushed</button><button class="log1 go" data-live="steady">No, controlled</button></div>`;
-  const h = isHold(M), beatable = it.pace && it.pace !== "fast";
+  const h = inSecs(it), beatable = it.pace && it.pace !== "fast" || it.tempo === "set";
   return `<div class="count" data-hold="${h ? 1 : 0}"><button data-add="-1" aria-label="Less">&minus;</button><label><input id="setn" type="number" inputmode="numeric" min="1" max="999" value="${cur.n}"><span class="soft">${h ? "seconds" : "reps"}</span></label><button data-add="1" aria-label="More">+</button></div><p id="setmsg" role="status"></p>
     <div class="pair" style="margin:0">${h ? `<button class="log1" data-live="hold">Start timer</button>` : beatable && !it.sets[cur.set] ? `<button class="log1${it.pace === "slow" || it.test ? " go" : ""}" data-live="beat">Pacer</button>` : ""}<button class="log1${beatable && (it.pace === "slow" || it.test) && !it.sets[cur.set] && !paced ? "" : " go"}" data-live="log">${it.sets[cur.set] ? "Change" : "Log"} set ${cur.set + 1}</button></div>`;
 }
@@ -2051,10 +2089,10 @@ function advance() { // the next move with sets left, or the end of the list
 let beat0 = 0, beatSaid = "", paced = false, rush = false, ready = 0; // ready: when the set could have started
 function beatTick() {
   if (!beat0) return;
-  const it = state.day && state.day.items[state.day.at]; if (!it || !it.pace) { beat0 = 0; return; }
-  const [d, h, u] = DATA.pace[it.pace].count, C = d + h + u, t = (Date.now() - beat0) / 1000, el = $("phase"); if (!el) return;
+  const it = state.day && state.day.items[state.day.at]; if (!it || !countOf(it)) { beat0 = 0; return; }
+  const [d, h, u] = countOf(it), upFirst = words(DATA.upFirst).includes(DATA.moves[it.id].muscle), C = d + h + u, t = (Date.now() - beat0) / 1000, el = $("phase"); if (!el) return;
   if (t < 0) { el.textContent = "Get ready"; $("reps").textContent = Math.ceil(-t); return; }
-  const rep = Math.floor(t / C), x = t % C, ph = x < d ? "Down" : x < d + h ? "Pause" : "Up", key = rep + ph;
+  const rep = Math.floor(t / C), x = (t % C + (upFirst ? d + h : 0)) % C, ph = x < d ? "Down" : x < d + h ? "Pause" : "Up", key = rep + ph;
   if (key !== beatSaid) { beatSaid = key; if (ph === "Down") tone(330); if (ph === "Up") tone(rep + 1 === setAim(it) ? 1320 : 780); }
   el.textContent = ph; $("reps").textContent = rep; $("beatbar").style.width = (ph === "Down" ? x / d : ph === "Pause" ? 1 : 1 - (x - d - h) / u) * 100 + "%";
 }
@@ -2070,8 +2108,9 @@ function logSet(checked) {
   if (paced) it.paced = true;
   paced = false; rush = false;
   if (fast) D.wasFast[id] = D.wasFast[id] || fastBest(id);
-  else if (!it.band) D.was[id] = D.was[id] || { one: 0, three: 0, ...state.bests[id] };
-  it.sets[cur.set] = n; D.last = Date.now(); if (fast) fastFromToday(id); else if (!it.band) bestsFromToday(id);
+  else if (!kindOf(it)) D.was[id] = D.was[id] || { one: 0, three: 0, ...state.bests[id] };
+  it.sets[cur.set] = n; D.last = Date.now(); if (fast) fastFromToday(id); else if (!kindOf(it)) bestsFromToday(id);
+  if (it.climb && fresh && n >= it.aim && it.sets.length === it.left && it.left < DATA.max.climb.tries) { it.left++; it.aim = n + Math.max(1, Math.round(n * DATA.max.climb.step)); }
   const want = setAim(it), short = fresh && canMiss(it) && n < want; miss = null;
   if (short) { miss = { at: D.at, set: cur.set, want, big: isBig(n, want) }; miss = missed("finish"); if (!isBig(n, want) && it.sets.length < it.left) it.next = n; }
   if (!miss) { if (it.sets.length >= it.left) advance(); else cur = null; }
@@ -2108,6 +2147,8 @@ function live(act, b) {
   if (act === "swap") { D.items.splice(D.at + 1, 0, { ...it, id: gentler(it.id, D.items.map(x => x.id)), sets: [], left: Math.max(1, it.left - it.sets.length) }); D.at++; cur = null; }
   if (act === "main" && !it.sets.length) { const m = mainFor(it), to = today(m); D.items[D.at] = { track: it.track, level: it.level, for: m, id: to, sets: [], left: it.left, ...(it.lite ? { lite: true } : {}), ...(to ? { aim: to === m ? aimNow(it.track, m) : aim(to) } : {}) }; D.items[D.at] = addPace(D.items[D.at]); cur = null; }
   if (act === "band") D.items.splice(D.at + 1, 0, steady({ track: it.track, level: it.level, for: it.id, id: it.id, sets: [], left: DATA.band.sets, band: true, aim: aim(it.id) }));
+  if (act === "warmdone") { const w = warming(it); if (w) { it.warm = [...(it.warm || []), { id: w.id, n: w.n }]; if (!warming(it)) it.warmed = true; D.rest = Date.now() + w.rest * 1000; } }
+  if (act === "warmskip") it.warmed = true;
   if (act === "finished") { const n = Number($("plusn").value); if (!Number.isInteger(n) || n < 1 || n > 999) return; it.with = finisher(it.id); it.plus = Array.from({ length: it.sets.length }, (_, i) => i === miss.set ? n : (it.plus || [])[i] || 0); if (D.rest) D.rest = Date.now() + ((it.rest || state.rest) + DATA.miss.rest) * 1000; endMiss(missed("next")); }
   if (act === "nofinish") endMiss(missed("next"));
   if (act === "keepon") endMiss(null);
@@ -2245,6 +2286,7 @@ document.addEventListener("click", ev => {
   else if (b.dataset.sets) { open.n = +$("count").value || open.n; open.sets = +b.dataset.sets; showSheet(true); }
   else if (b.dataset.add) { const c = b.closest(".count").querySelector("input"), hold = b.closest(".count").dataset.hold === "1"; c.value = Math.min(999, Math.max(1, Math.round(10 * (+c.value || 0)) / 10 + b.dataset.add * (hold ? 5 : 1))); if (c.id === "setn") cur.n = +c.value; }
   else if (b.dataset.live) live(b.dataset.live, b);
+  else if ("tempo" in b.dataset) { const it = state.day.items[state.day.at], t = b.dataset.tempo; if (it.sets.length) return; if (t) it.tempo = t; else delete it.tempo; it.aim = t === "slowest" ? tempoBest(it.id, t) + 1 : t ? tempoBest(it.id, t) + 1 : bestSet(it.id) + 1; if (it.aim === 1 && t === "slowest") it.aim = 10; cur = null; stopTiming(); save(); drawWorkout(); }
   else if (b.dataset.pace) { const it = state.day.items[state.day.at], was = it.pace, p = b.dataset.pace; if (it.sets.length) return; it.pace = p; if (p === "fast") Object.assign(it, { aim: DATA.explosive.reps, rest: DATA.explosive.rest }); else if (was === "fast") { it.aim = it.id === it.for && !it.goal && !it.vary ? aimNow(it.track, it.id) : aim(it.id); delete it.rest; } cur = null; stopTiming(); save(); drawWorkout(); }
   else if (b.dataset.go) { state.day.at = +b.dataset.go; cur = null; stopTiming(); save(); drawWorkout(); scrollTo(0, 0); }
   else if (b.dataset.set) { cur = { at: state.day.at, set: +b.dataset.set, n: 0 }; stopTiming(); save(); drawWorkout(); }
