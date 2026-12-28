@@ -128,7 +128,7 @@ dialog::backdrop{background:#000b}
 .tape label{display:block;background:var(--panel);border:2px solid transparent;border-radius:14px;padding:8px;min-height:66px;cursor:text}.tape label:focus-within{border-color:var(--go)}.tape label span{display:block;font-size:13.5px;font-weight:600;line-height:1.2;white-space:nowrap}
 .tape input{width:100%;border:0;padding:0;background:none;color:inherit;font:800 26px/1.2 var(--head);outline:0;appearance:textfield;-moz-appearance:textfield}.tape input::-webkit-inner-spin-button{display:none}.tape input::placeholder{color:#8d9b92;opacity:1}
 .plot{display:block;width:100%;touch-action:pan-y;cursor:crosshair}.plot text{font:12px system-ui;fill:#b9c6bd}.read{margin:12px 0 4px}.keys{display:flex;gap:16px;font-size:15px;color:var(--soft)}.keys i{display:inline-block;width:16px;height:4px;border-radius:2px;margin-right:6px;vertical-align:4px}.keys .dot{width:7px;height:7px;border-radius:50%;background:#8d9b92;vertical-align:2px}
-.views button{font-size:15px;padding:4px}.acts{display:flex!important;gap:18px}.stats li{gap:12px}.fig{flex:none;font:800 28px/1 var(--head);white-space:nowrap}.stats .soft{font-size:15px}.stats li:first-child{border:0}.pair .when{flex:1}.pair .go{background:var(--go);color:#17130a}.when input[type=date]{appearance:none;-webkit-appearance:none;text-align:left}
+.views button{font-size:15px;padding:4px}#picking{position:sticky;top:env(safe-area-inset-top);z-index:3;display:flex;gap:12px;align-items:center;background:#ffd24a;color:#14110a;border-radius:14px;padding:10px 12px;margin-bottom:14px}#picking[hidden]{display:none}#picking p{margin:0;flex:1;font-size:16px}#picking button{background:#14110a;color:#fff;min-height:44px;padding:0 14px;border-radius:10px;font-weight:700}.acts{display:flex!important;gap:18px}.stats li{gap:12px}.fig{flex:none;font:800 28px/1 var(--head);white-space:nowrap}.stats .soft{font-size:15px}.stats li:first-child{border:0}.pair .when{flex:1}.pair .go{background:var(--go);color:#17130a}.when input[type=date]{appearance:none;-webkit-appearance:none;text-align:left}
 .rest-set{display:flex;align-items:center;gap:10px;margin-top:14px}.rest-set span{flex:1}.rest-set b{font:800 24px/1 var(--head);min-width:54px;text-align:center}
 .rest-set span span{display:block;font-size:15px}.undo{display:flex;justify-content:space-between;align-items:center}
 .pick{display:flex;align-items:center;justify-content:center;cursor:pointer;position:relative}.pick input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}.pick:focus-within{outline:3px solid var(--go)}
@@ -148,6 +148,7 @@ nav [aria-current]{color:#17130a;background:var(--go)}
 <main>
   <div id="warn" class="warn" role="alert" hidden></div>
   <div id="fresh" class="note" role="status" hidden><p><strong>A new version is ready.</strong> Your data stays as it is.</p><button class="big" data-update="now">Update now</button></div>
+  <div id="picking" hidden><p><strong>Choosing your goal of the month.</strong> Tap a move here or on the tree.</p><button data-goal="cancel">Cancel</button></div>
   <section id="tree"></section>
   <section id="workout" hidden></section>
   <section id="moves" hidden></section>
@@ -1622,7 +1623,14 @@ function showSheet(keep) {
     : level < st.level ? "Passed. You're already above this level."
     : level > st.level ? `Locked for workouts. Hit the target on ${nameOf(b.levels[level - 2])} in ${DATA.rules.sessions} separate sessions to open it, then build that up a bit further. You can still rank it.`
     : `Your current level. ${level < b.levels.length ? `${stage(id).open ? `The next move is open. ${stage(id).held ? "You're staying here because your goal needs it." : `You'll move up at ${ids.map(m => "3 x " + buildTo(m)).join(" and ")} in ${DATA.rules.sessions} sessions, or after ${stage(id).cap} training weeks here (${stage(id).weeks} so far).`}` : `Sessions at target: ${hitsOf(id)} of ${DATA.rules.sessions}${ids.length > 1 ? ". Both moves have to hit it in the same session" : ""}.`}` : "It's the top one, so now it's all about ranks."}`;
-  box.innerHTML = `<div class="top">${svg("badge", badge(r, mid))}<div><div class="soft">${muscles(mid)}</div><h2 id="sheetName">${m.name}</h2></div></div>
+  $("close").textContent = picking ? "Back" : "Close"; $("close").classList.toggle("go", !picking);
+  if (picking) box.innerHTML = `<div class="top">${svg("badge", badge(r, mid))}<div><div class="soft">${muscles(mid)}</div><h2 id="sheetName">${m.name}</h2></div></div>
+    <p class="soft">${bestSet(mid) ? `Your best: ${unit(mid, bestSet(mid))}${best && best.three ? `, or 3 x ${best.three}` : ""}.` : locked(mid) ? "Still locked. As your goal, workouts build toward what it needs first." : "You haven't logged this one yet."}</p>
+    ${gone.length ? `<div class="note"><p><strong>Needs ${gone.join(" and ")}, which you've switched off.</strong></p></div>` : ""}
+    ${goalForm(mid)}
+    <svg class="stage" viewBox="${view(mid)}" role="img" aria-label="Animated figure showing the ${m.name}"></svg>
+    <ul>${m.cues.map(c => `<li>${c}</li>`).join("")}</ul>${needsList(mid)}`;
+  else box.innerHTML = `<div class="top">${svg("badge", badge(r, mid))}<div><div class="soft">${muscles(mid)}</div><h2 id="sheetName">${m.name}</h2></div></div>
     <svg class="stage" viewBox="${view(mid)}" role="img" aria-label="Animated figure showing the ${m.name}"></svg>
     <ul>${m.cues.map(c => `<li>${c}</li>`).join("")}</ul>
     ${gone.length ? `<div class="note"><p><strong>Needs ${gone.join(" and ")}, which you've switched off.</strong> ${!level ? "" : doable(mid) ? `You'd do ${nameOf([doable(mid)])} instead.` : "Nothing you have is a safe match, so this move would be skipped."}</p>${doable(mid) ? `<button class="big quiet" data-open="${doable(mid)}">Show the stand-in</button>` : ""}</div>` : ""}
@@ -2188,16 +2196,18 @@ function goalCard() {
   const on = work ? DATA.moves[work.id].name : !locked(g.id) && !g.done && !goalOver() ? (state.short && shortSkip() ? "" : kind.max ? "the max tests" : kind.easy ? "an easy week, so it can wait" : "your normal work") : "";
   return `<div class="goal" style="--c:${DATA.muscles[DATA.moves[g.id].muscle].color}"><span class="soft">Goal of the month${g.done || goalOver() ? "" : `, ${days} ${days === 1 ? "day" : "days"} left`}</span><h2>${goalText(g)}</h2>
     <div class="bar" role="img" aria-label="${pct} percent"><i style="width:${pct}%"></i></div><p>${g.done ? "Done. Nice work." : `Best so far: ${best ? (g.sets > 1 ? `${g.sets} x ${best}` : unit(g.id, best)) : "nothing yet"}.`}${!g.done && !goalOver() && !q.length && milestone(g) < g.n ? ` That's more than one month of work, so shoot for ${g.sets > 1 ? `${g.sets} x ${milestone(g)}` : unit(g.id, milestone(g))} first.` : ""}${q.length ? ` Locked: ${q.filter(x => x.met).length} of ${q.length} requirements met.` : ""}</p>
-    ${g.done ? `<button class="big quiet" data-goal="find">Pick the next goal</button>` : goalOver() ? `<p><strong>The month is up.</strong> Keep going or switch?</p><div class="pair"><button data-goal="find">New goal</button><button class="go" data-goal="keep">Keep it</button></div>` : `${on ? `<p class="soft">Today's work toward it: ${on}.</p>` : ""}<button class="text" data-goal="drop">Drop this goal</button>`}</div>`;
+    ${g.done ? `<button class="big quiet" data-goal="find">Pick the next goal</button>` : goalOver() ? `<p><strong>The month is up.</strong> Keep going or switch?</p><div class="pair"><button data-goal="find">New goal</button><button class="go" data-goal="keep">Keep it</button></div>` : `${on ? `<p class="soft">Today's work toward it: ${on}.</p>` : ""}<div class="pair"><button data-goal="find">Change goal</button><button data-goal="drop">Drop this goal</button></div>`}</div>`;
 }
-let goalSets = 3;
+let goalSets = 3, picking = false; // picking: choosing the goal, so a tapped move opens on the goal form
+const pickNote = tab => { if (!["moves", "tree"].includes(tab)) picking = false; $("picking").hidden = !picking; };
 function goalForm(id) { // in a move's details
-  const g = state.goal, mine = g && g.id === id && !g.done;
+  const g = state.goal, mine = g && g.id === id && !g.done && !goalOver() && !picking;
   if (mine) return `<div class="log"><h3>Your goal of the month</h3><p>${goalText(g)}</p></div>`;
   const L = ladder(id), b = obj(state.bests[id]), def = goalSets === 1 ? L.one.find(n => n > bestSet(id)) || bestSet(id) + 1 : L.three.find(n => n && n >= aim(id) && n > (b.three || 0)) || (b.three || 0) + 1;
-  return `<details class="past"><summary><b>Make it my goal of the month</b></summary><div class="pair" style="margin-top:0">${[1, 3, 5].map(n => `<button data-gsets="${n}" aria-pressed="${n === goalSets}">${n} ${n === 1 ? "set" : "sets"}</button>`).join("")}</div>
+  const form = `<div class="pair" style="margin-top:0">${[1, 3, 5].map(n => `<button data-gsets="${n}" aria-pressed="${n === goalSets}">${n} ${n === 1 ? "set" : "sets"}</button>`).join("")}</div>
     <div class="count" data-hold="${isHold(DATA.moves[id]) ? 1 : 0}"><button data-add="-1" aria-label="Less">&minus;</button><label><input id="goaln" type="number" inputmode="numeric" min="1" max="999" value="${def}"><span class="soft">${isHold(DATA.moves[id]) ? "seconds" : "reps"} each set</span></label><button data-add="1" aria-label="More">+</button></div>
-    ${g && !g.done && !goalOver() ? `<p>This replaces your current goal: ${goalText(g)}.</p>` : ""}<button class="big quiet" data-goal="set">Set this goal</button><p id="goalmsg" role="status"></p></details>`;
+    ${g && !g.done && !goalOver() ? `<p>This replaces your current goal: ${goalText(g)}.</p>` : ""}<button class="big${picking ? "" : " quiet"}" data-goal="set">Set this goal</button><p id="goalmsg" role="status"></p>`;
+  return picking ? `<div class="log"><h3 style="margin-bottom:12px">Your goal for this month</h3>${form}</div>` : `<details class="past"><summary><b>Make it my goal of the month</b></summary>${form}</details>`;
 }
 
 /* ===== TODAY'S PLAN =====
@@ -2705,7 +2715,7 @@ function testAct(act) {
 }
 
 function showTab(tab, stay) {
-  showFresh();
+  showFresh(); pickNote(tab);
   for (const s of ["tree", "workout", "moves", "body", "gear"]) $(s).hidden = s !== tab;
   document.querySelectorAll("nav button").forEach(b => b.dataset.tab === tab ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"));
   ({ tree: drawTree, workout: drawWorkout, moves: drawMoves, body: drawBody, gear: drawGear })[tab]();
@@ -2736,16 +2746,17 @@ document.addEventListener("click", ev => {
   else if (b.dataset.rest) { state.rest = Math.min(300, Math.max(15, state.rest + +b.dataset.rest)); save(); b.parentNode.querySelector("b").textContent = mmss(state.rest); }
   else if (b.dataset.up) { const id = b.dataset.up; setLevel(id, state.branches[id].level + 1); save(); drawWorkout(); levelScreen([id]); }
   else if (b.dataset.short) { state.short = !state.short; save(); drawWorkout(); }
-  else if (b.dataset.gsets) { goalSets = +b.dataset.gsets; showSheet(true); const d = $("goaln").closest("details"); d.open = true; }
+  else if (b.dataset.gsets) { goalSets = +b.dataset.gsets; showSheet(true); const d = $("goaln").closest("details"); if (d) d.open = true; }
   else if (b.dataset.goal) {
     const act = b.dataset.goal;
-    if (act === "find") { showTab("moves"); return; }
+    if (act === "find") { picking = true; showTab("moves"); return; }
+    if (act === "cancel") { picking = false; showTab("workout"); return; }
     if (act === "drop") { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = "Tap again to drop it"; return; } state.goals.push(state.goal); state.goal = null; }
     if (act === "keep") setGoal(state.goal.id, state.goal.sets, state.goal.n);
     if (act === "set") {
       const n = Number($("goaln").value); if (!Number.isInteger(n) || n < 1 || n > 999) { $("goalmsg").textContent = "Enter a whole number from 1 to 999."; return; }
       if (goalBest({ id: open.id, sets: goalSets, n }) >= n) { $("goalmsg").textContent = "You've already done that. Aim a bit higher."; return; }
-      setGoal(open.id, goalSets, n); save(); $("sheet").close(); showTab("workout"); return;
+      setGoal(open.id, goalSets, n); save(); picking = false; $("sheet").close(); showTab("workout"); return;
     }
     save(); drawWorkout();
   }
