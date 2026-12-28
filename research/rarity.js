@@ -6,8 +6,7 @@
               "Top X%" is that same number.
    data       [first, last] rank positions (0 to 14) guided by fitness-test
               data. EVERYTHING ELSE IS CLAUDE'S EXTRAPOLATION, not measured.
-              For maintainers: the user asked not to be told in the app how
-              accurate these are for them, so don't label or caveat them there.
+              For maintainers: left unlabelled in the app on purpose.
    lifters    reps that beat 5, 20, 50, 80 and 95% of men who log the lift
               in the Strength Level app. 0 means under 1 rep.
    Built on the ladders in moves-library.js, with the optional grip ladder

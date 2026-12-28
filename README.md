@@ -2,8 +2,8 @@
 
 A personal calisthenics tracker in one file, `index.html`. No frameworks, build step, accounts or backend.
 
-**Built so far (steps 1 to 4):** a skill tree of 221 moves grouped by main muscle, with animated how-tos, a Bronze to Diamond rank ladder for every move, gear swaps, the placement test, and the full-body workout with set logging, a rest timer, last session's numbers, a pain button and levels that move up.
-**Next:** body weight, estimated load and the Muay Thai adjustment.
+**Built so far (steps 1 to 5):** a skill tree of 221 moves grouped by main muscle, with animated how-tos, a Bronze to Diamond rank ladder for every move, gear swaps, the placement test, and the full-body workout with set logging, a rest timer, last session's numbers, a pain button, levels that move up, body weight with estimated load, Muay Thai logging, and backup and restore.
+**Next:** full history and badges.
 
 - Edit moves, targets, rank ladders and gear in the `DATA` object at the top of the script. The drawings are in `FIGURES`, keyed by the same move ids.
 - Moves are grouped twice: `muscles` for the tree, `branches` for the five tracks that make up each full-body workout.
@@ -15,4 +15,5 @@ A personal calisthenics tracker in one file, `index.html`. No frameworks, build 
 - To add a move: give it an entry in `DATA.moves` and a drawing in `FIGURES`, then run `node tools/layout.js` to tidy the tree.
 - `RARITY` holds the Top X% for each rank. Most of it is extrapolated; `research/rarity.js` lists the sources. Redo it if a rank ladder changes.
 - `research/moves-library.js` is the researched source for the side skills, with where each number came from.
+- The page loads nothing from other sites and sends nothing anywhere. Logs leave the phone only when you make a backup. `readable` in that file is for people and other tools; `data` is what gets restored.
 - Checks: `node tests/check.js` (needs Playwright).

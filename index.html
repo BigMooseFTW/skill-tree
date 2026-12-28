@@ -7,7 +7,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0d1411">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Skill Tree">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
 <style>
 :root{color-scheme:dark;--bg:#0d1411;--panel:#18221d;--line:#5b6d63;--ink:#f6f4ea;--soft:#b9c6bd;--go:#ffd24a;
 --head:"Avenir Next Condensed","Roboto Condensed","Arial Narrow",system-ui,sans-serif}
@@ -20,7 +24,8 @@ h1{font-size:38px}h2{font-size:28px}h3{font-size:21px}
 p{margin:6px 0}.soft{color:var(--soft)}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 :focus-visible{outline:3px solid var(--go);outline-offset:2px}
-.warn{background:#5a1f1a;border-radius:12px;padding:12px 14px;margin-bottom:12px}
+.warn{position:sticky;top:calc(8px + env(safe-area-inset-top));z-index:3;background:#8a2a22;border-radius:12px;padding:12px 14px;margin-bottom:12px;font-weight:600}
+dialog .warn{position:static;margin:12px 18px 0}
 
 /* tree */
 .jump{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 6px}
@@ -109,13 +114,17 @@ dialog::backdrop{background:#000b}
 .pair .hurt{background:#6b2620}.pair .go{background:var(--go);color:#17130a}
 .log1{min-height:70px!important;font-size:22px!important;font-weight:800!important}
 .rest-set{display:flex;align-items:center;gap:10px;margin-top:14px}.rest-set span{flex:1}.rest-set b{font:800 24px/1 var(--head);min-width:54px;text-align:center}
-.rest-set button{width:52px;height:52px;border-radius:12px;background:#2a3831;font-size:26px;font-weight:700}
+.rest-set span span{display:block;font-size:15px}.undo{display:flex;justify-content:space-between;align-items:center}
+.pick{display:flex;align-items:center;justify-content:center;cursor:pointer;position:relative}.pick input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}.pick:focus-within{outline:3px solid var(--go)}
+.when textarea{width:100%;margin:4px 0 8px;padding:10px;border:2px solid var(--line);border-radius:12px;background:#0d1411;color:inherit;font:16px system-ui}
+.when span{display:block;font-weight:600;margin-top:10px}.when input{width:100%;min-height:56px;margin:4px 0 12px;padding:0 12px;border:2px solid var(--line);border-radius:12px;background:#0d1411;color:inherit;font:600 18px system-ui}
+.rest-set button{flex:none;width:52px;height:52px;border-radius:12px;background:#2a3831;font-size:26px;font-weight:700}
 .dock{position:fixed;z-index:1;inset:auto 0 calc(66px + env(safe-area-inset-bottom));max-width:560px;margin:auto;padding:10px 16px 12px;background:#18221d;border-top:1px solid #2c3a33;border-radius:18px 18px 0 0}
 .dock .count{margin:0 0 8px}.dock .pair button{min-height:58px;font-size:18px}.dock p{margin:0 0 6px}.dock p:empty{display:none}
 .clock{display:flex;align-items:center;justify-content:space-between;font-size:20px;font-weight:700}.clock b{font:800 76px/1 var(--head);color:var(--go);font-variant-numeric:tabular-nums}
 
 nav{position:fixed;inset:auto 0 0;background:#0a100df7;border-top:1px solid #2c3a33;padding-bottom:env(safe-area-inset-bottom);display:flex;justify-content:center;z-index:2}
-nav button{flex:1;max-width:186px;min-height:66px;font-weight:700;color:var(--soft)}
+nav button{font-size:15px;padding:0 2px;flex:1;max-width:186px;min-height:66px;font-weight:700;color:var(--soft)}
 nav [aria-current]{color:#17130a;background:var(--go)}
 </style>
 </head>
@@ -125,10 +134,11 @@ nav [aria-current]{color:#17130a;background:var(--go)}
   <section id="tree"></section>
   <section id="workout" hidden></section>
   <section id="moves" hidden></section>
+  <section id="body" hidden></section>
   <section id="gear" hidden></section>
 </main>
 <nav aria-label="Sections">
-  <button data-tab="tree">Tree</button><button data-tab="workout">Workout</button><button data-tab="moves">Moves</button><button data-tab="gear">Gear</button>
+  <button data-tab="tree">Tree</button><button data-tab="workout">Workout</button><button data-tab="moves">Moves</button><button data-tab="body">Body</button><button data-tab="gear">Gear</button>
 </nav>
 <dialog id="sheet" aria-labelledby="sheetName"><div class="scrolls"></div>
   <div class="foot"><button id="down">Easier</button><button id="close" class="go">Close</button><button id="up">Harder</button></div>
@@ -234,6 +244,15 @@ const DATA = {
     hams:      { name: "Hamstrings & Glutes", color: "#59d6c0" },
     calves:    { name: "Calves & Shins",              color: "#a9b8ff" }
   },
+  // Rough % of body weight moved each rep. You can change them in the app.
+  load: {
+    // from a published push-up study (see research/moves-library.js)
+    "push-knee": 49, "push-raised": 55, "push-floor": 64, "push-feetup": 70,
+    // Claude's own guesses
+    "push-wall": 25, "push-trx": 64, "push-trxfeet": 68, "push-narrow": 64, "push-wide": 64, "push-slow": 64, "push-stagger": 64, "pull-up": 100, "chin-up": 100, "pull-lower": 100, "chin-lower": 100, "pull-wide": 100, "pull-high": 100, "chin-close": 100, "chin-slow": 100, "towel-pull": 100, "l-pull": 100, "muscle-up": 100, "dip": 100, "bar-dip": 100
+  },
+  // Muay Thai: within this many hours, these tracks do one set less
+  fight: { hours: 24, tracks: ["legs", "core"] },
   // Levels: sessions at target needed to open the next one. A session is "tough" when your
   // best set is under this share of the target; that many in a row brings up a step-back offer.
   rules: { sessions: 2, tough: 0.5, toughInARow: 2 },
@@ -493,7 +512,7 @@ const DATA = {
    the % of average men in their 20s who could reach that rank.
    Ranks 3 to 10 of push-floor and 5 to 8 of calf-one were guided by
    fitness-test data. EVERYTHING ELSE IS EXTRAPOLATED, not measured.
-   Not labelled in the app, because its user asked for that.
+   Left unlabelled in the app on purpose.
    Sources are in research/rarity.js. Redo these if a ladder changes.
    ===================================================================== */
 const RARITY = {
@@ -907,12 +926,13 @@ const MIGRATE = {
 };
 let canSave = true, lastRaw = null; // lastRaw: the save as this page last saw it
 const obj = x => x && typeof x === "object" && !Array.isArray(x) ? x : {};
-function fresh() { return { v: VERSION, since: new Date().toISOString(), opens: 0, gear: {}, branches: {}, bests: {}, rest: 60, hurt: {}, day: null, sessions: [] }; }
+function fresh() { return { v: VERSION, since: new Date().toISOString(), opens: 0, gear: {}, branches: {}, bests: {}, rest: 60, hurt: {}, day: null, sessions: [], weights: [], load: {}, fights: [], backup: "" }; }
+const goodWeight = n => typeof n === "number" && n >= 50 && n <= 700;
 // one move inside a workout, or null if it makes no sense
 function tidyItem(x) {
   x = obj(x); if (!DATA.branches[x.track] || !DATA.moves[x.for] || x.id !== null && !DATA.moves[x.id]) return null;
   const left = Number.isInteger(x.left) && x.left > 0 && x.left < 10 ? x.left : 3;
-  return { track: x.track, level: Number(x.level) || 1, for: x.for, id: x.id, sets: (Array.isArray(x.sets) ? x.sets : []).filter(n => Number.isInteger(n) && n > 0 && n < 1000).slice(0, left), left, ...(x.hurt === true ? { hurt: true } : {}) };
+  return { track: x.track, level: Number(x.level) || 1, for: x.for, id: x.id, sets: (Array.isArray(x.sets) ? x.sets : []).filter(n => Number.isInteger(n) && n > 0 && n < 1000).slice(0, left), left, ...(x.hurt === true ? { hurt: true } : {}), ...(x.lite === true ? { lite: true } : {}) };
 }
 const tidyItems = a => (Array.isArray(a) ? a : []).map(tidyItem).filter(Boolean);
 function tidy(s) { // fill in anything missing, so new moves or gear never break an old save
@@ -930,13 +950,20 @@ function tidy(s) { // fill in anything missing, so new moves or gear never break
   const tidyBest = b => ({ one: num(obj(b).one), three: num(obj(b).three) }), when = x => typeof x === "string" && !isNaN(Date.parse(x));
   out.rest = Number.isInteger(s.rest) && s.rest >= 15 && s.rest <= 300 ? s.rest : 60;
   out.hurt = {}; for (const id in obj(s.hurt)) if (DATA.moves[id] && typeof s.hurt[id] === "string") out.hurt[id] = s.hurt[id];
-  out.sessions = (Array.isArray(s.sessions) ? s.sessions : []).filter(x => when(obj(x).start) && when(x.end)).map(x => ({ ...x, items: tidyItems(x.items) }));
+  out.sessions = (Array.isArray(s.sessions) ? s.sessions : []).filter(x => when(obj(x).start) && when(x.end)).map(x => ({ start: x.start, end: x.end, ...(goodWeight(x.lb) ? { lb: x.lb } : {}), items: tidyItems(x.items) }));
+  out.weights = (Array.isArray(s.weights) ? s.weights : []).filter(x => when(obj(x).on) && goodWeight(x.lb)).map(x => ({ on: x.on, lb: x.lb }));
+  out.fights = (Array.isArray(s.fights) ? s.fights : []).filter(when).sort((a, b) => Date.parse(a) - Date.parse(b));
+  out.load = {}; for (const id in obj(s.load)) if (DATA.load[id] && Number.isInteger(s.load[id]) && s.load[id] >= 1 && s.load[id] <= 150) out.load[id] = s.load[id];
+  out.backup = when(s.backup) ? s.backup : "";
   const d = obj(s.day), items = tidyItems(d.items);
   out.day = when(d.start) && items.length ? { start: d.start, last: Number(d.last) || Date.parse(d.start), at: Number.isInteger(d.at) && d.at >= 0 && d.at <= items.length ? d.at : 0, rest: Number(d.rest) || 0, was: {}, items } : null;
   if (out.day) for (const id in obj(d.was)) if (DATA.moves[id]) out.day.was[id] = tidyBest(d.was[id]);
   return out;
 }
-function warn(msg) { const w = document.getElementById("warn"); w.textContent = msg; w.hidden = false; }
+function warn(msg) { // on the page, and on top of any open panel so it can't be missed
+  const w = document.getElementById("warn"); w.textContent = msg; w.hidden = false;
+  for (const d of document.querySelectorAll("dialog[open]")) { let x = d.querySelector(":scope > .warn"); if (!x) { x = document.createElement("div"); x.className = "warn"; x.setAttribute("role", "alert"); d.prepend(x); } x.textContent = msg; }
+}
 function load() {
   let raw = null;
   try { raw = localStorage.getItem(KEY); }
@@ -958,8 +985,9 @@ function load() {
 function save() {
   if (!canSave) return;
   if (adopt()) { warn("This app was also open somewhere else, so it switched to the newer data. Check your last tap."); return; }
-  try { lastRaw = JSON.stringify(state); localStorage.setItem(KEY, lastRaw); }
-  catch { warn("That change couldn't be saved. Your phone's storage may be full or blocked."); }
+  try { lastRaw = JSON.stringify(state); localStorage.setItem(KEY, lastRaw); } catch {}
+  try { if (localStorage.getItem(KEY) === lastRaw) return; } catch {}
+  warn("Not saved! That last change won't be there next time. Your phone's storage may be full or blocked.");
 }
 
 // If another tab saved since this page last did, take its data instead of overwriting it
@@ -1115,11 +1143,72 @@ function swapList() {
   })));
   return `<h2 style="margin-top:32px">Swaps</h2>` + (rows.length ? `<p>${rows.length} of your main moves change with this gear.</p><ul class="swaps">${rows.join("")}</ul>` : `<p>You have gear for every move, so nothing is swapped.</p>`);
 }
+/* ===== BACKUP =====
+   The file holds everything the app saves. Restoring checks it, shows what's
+   inside, and only replaces your data after a second tap. */
+const REMIND = 14; // days
+const framed = window.top !== window; // inside another site, where downloads are blocked
+let incoming = null, backMsg = "";
+// The same history in plain words, so a person or another tool can use the file without this app
+function readable() {
+  const nm = id => DATA.moves[id].name, on = d => localTime(Date.parse(d)).replace("T", " "), U = id => isHold(DATA.moves[id]) ? "seconds" : "reps";
+  return {
+    about: "Calisthenics log from the Skill Tree app. Weights are in pounds and times are local. Loads are estimates: reps x a share of body weight. For moves done one side at a time, numbers are per side. Restoring uses 'data' and ignores this part.",
+    levels: Object.entries(DATA.branches).map(([id, b]) => ({ track: b.name, level: state.branches[id].level, of: b.levels.length, moves: state.branches[id].level ? b.levels[state.branches[id].level - 1].map(nm) : [], sessionsAtTarget: hitsOf(id) })),
+    ranks: Object.entries(state.bests).filter(([id]) => rankOf(id)).map(([id, b]) => ({ move: nm(id), muscle: DATA.muscles[DATA.moves[id].muscle].name, rank: rankName(rankOf(id)), bestSet: bestSet(id), bestInAll3Sets: b.three || null, unit: U(id) })),
+    workouts: state.sessions.map(x => ({ start: on(x.start), end: on(x.end), bodyWeightLb: x.lb || null, estimatedLoadLb: Math.round(loadOf(x)) || null, moves: x.items.map(it => ({ track: DATA.branches[it.track].name, level: it.level, move: nm(it.id || it.for), ...(it.id !== it.for ? { plannedMove: nm(it.for) } : {}), sets: it.sets, plannedSets: it.left, unit: U(it.id || it.for), ...(it.sets.length ? {} : { skipped: true }), ...(it.hurt ? { stoppedForPain: true } : {}), ...(it.lite ? { lighterAfterMuayThai: true } : {}) })) })),
+    weighIns: state.weights.map(x => ({ date: on(x.on), lb: x.lb })),
+    muayThai: state.fights.map(on)
+  };
+}
+const backupText = () => JSON.stringify({ app: "skill-tree", exported: new Date().toISOString(), version: VERSION, readable: readable(), data: state }, null, 1);
+const backupDue = () => (state.sessions.length > 0 || Object.keys(state.bests).length > 0) && Date.now() - Date.parse(state.backup || state.since) > REMIND * 864e5;
+const contents = s => `${s.sessions.length} ${s.sessions.length === 1 ? "workout" : "workouts"}, ${Object.keys(s.bests).length} ranked moves and ${s.weights.length} ${s.weights.length === 1 ? "weigh-in" : "weigh-ins"}`;
+function drawBackup() {
+  return `<h2 style="margin-top:32px" id="backup">Backup</h2><p>${state.backup ? `Last backup: ${shortDay(state.backup)}.` : "No backup yet."} Your data lives only on this phone, in this browser. The backup file restores everything here, and it also lists your workouts, weight and ranks in plain words, so you can share it with Claude.</p>${backMsg ? `<p role="status"><strong>${backMsg}</strong></p>` : ""}` +
+    (incoming ? `<div class="note"><p><strong>Replace everything here?</strong></p><p>The backup from ${shortDay(incoming.exported)} has ${contents(incoming.data)}.</p><p>What's here now: ${contents(state)}. It will be gone.</p><div class="pair"><button data-back2="cancel">Keep what's here</button><button class="go" data-back2="replace">Replace it</button></div></div>`
+    : `${framed ? "" : `<button class="big" data-back2="file">Back up now</button>`}<button class="big${framed ? "" : " quiet"}" data-back2="copy">Copy backup as text</button>
+      <label class="big quiet pick">Restore from a file<input id="pickfile" type="file" accept=".json,application/json,text/plain"></label>
+      <label class="when"><span>Or paste a backup</span><textarea id="paste" rows="3" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea></label><button class="big quiet" data-back2="paste" style="margin-top:0">Restore pasted backup</button>`);
+}
+function readBackup(text) { // returns { exported, data } or throws a message for the user
+  let f; try { f = JSON.parse(text); } catch { throw "That isn't a complete Skill Tree backup. Nothing was changed."; }
+  let s = obj(f).data;
+  if (obj(f).app !== "skill-tree" || !Number.isInteger(obj(s).v) || s.v < 1 || ["gear", "branches"].some(k => obj(s[k]) !== s[k]) || s.sessions !== undefined && !Array.isArray(s.sessions)) throw "That isn't a Skill Tree backup. Nothing was changed.";
+  if (s.v > VERSION) throw "That backup is from a newer version of the app. Nothing was changed.";
+  while (s.v < VERSION) s = MIGRATE[s.v](s);
+  const data = tidy(s);
+  if (Array.isArray(s.sessions) && data.sessions.length !== s.sessions.length) throw "Part of that backup is damaged, so it wasn't used. Nothing was changed.";
+  return { exported: isNaN(Date.parse(f.exported)) ? data.since : f.exported, data };
+}
+function offer(text) { backMsg = ""; try { incoming = readBackup(text); } catch (e) { incoming = null; backMsg = typeof e === "string" ? e : "That backup couldn't be read. Nothing was changed."; } showBackup(); }
+function showBackup() { drawGear(); backMsg = ""; $("backup").scrollIntoView(); }
+async function backupAct(act) {
+  if (act === "paste") return offer($("paste").value);
+  if (act === "cancel") { incoming = null; backMsg = "Nothing was changed."; }
+  if (act === "replace") {
+    const s = incoming.data; incoming = null; for (const k in state) delete state[k];
+    Object.assign(state, s); cur = null; holdT0 = 0; save(); backMsg = `Restored: ${contents(state)}.`;
+  }
+  if (act === "copy" || act === "file") {
+    const text = backupText(), name = `skill-tree-${localTime(Date.now()).slice(0, 10)}.json`; let done = "";
+    try {
+      if (act === "copy") { await navigator.clipboard.writeText(text); done = "Copied. Paste it somewhere safe, like a note or an email to yourself."; }
+      else {
+        const file = new File([text], name, { type: "application/json" });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file] }); done = "Backup made. Check that you saved it, for example to Google Drive or Files."; }
+        else { const a = document.createElement("a"); a.href = URL.createObjectURL(file); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 6e4); done = `Backup made. Look for ${name} in your downloads.`; }
+      }
+    } catch (e) { backMsg = e && e.name === "AbortError" ? "Backup cancelled." : "That didn't work here. Try the other backup button."; }
+    if (done) { state.backup = new Date().toISOString(); save(); backMsg = done; }
+  }
+  showBackup();
+}
 function drawGear() {
   const day = new Date(state.since).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
   $("gear").innerHTML = `<h1>My gear</h1><p class="soft">Switch off anything you don't have today.</p>` +
     Object.entries(DATA.gear).map(([id, g]) => `<button class="gear" role="switch" data-gear="${id}" aria-checked="${state.gear[id]}">${g.name}<i></i></button>`).join("") + `<div id="swaps">${swapList()}</div>` +
-    `<h2 style="margin-top:32px">Saved data</h2><p>${canSave ? `Opened ${state.opens} ${state.opens === 1 ? "time" : "times"} since ${day}.` : "Saving is off."}</p><p class="soft">If that number goes back to 1, your phone cleared the app's data.</p>`;
+    drawBackup() + `<h2 style="margin-top:32px">Saved data</h2><p>${canSave ? `Opened ${state.opens} ${state.opens === 1 ? "time" : "times"} since ${day}.` : "Saving is off."}</p><p class="soft">If that number goes back to 1, your phone cleared the app's data.</p>`;
 }
 
 let open = null; // what the sheet is showing: { id, sets, n }, where id is a move
@@ -1155,6 +1244,7 @@ function showSheet(keep) {
       <div class="count" data-hold="${isHold(m) ? 1 : 0}"><button data-add="-1" aria-label="Less">&minus;</button><label><input id="count" type="number" inputmode="numeric" min="1" max="999" value="${open.n}"><span class="soft">${isHold(m) ? "seconds" : "reps"}${m.side ? " each side" : ""}</span></label><button data-add="1" aria-label="More">+</button></div>
       <button id="logit" class="big">Save result</button><p id="logmsg" role="status"></p></div>
 `}
+    ${loadRow(mid)}
     <h3 style="margin-top:22px">Rank ladder</h3>
     <div class="ladder">${DATA.tiers.map((t, i) => `<b style="color:${t.color}">${t.name}</b>` + STEPS.map((s, j) => { const k = i * 3 + j, th = L.three[k]; return `<span${k < r ? ` class="got" style="background:${t.color}"` : ""}><em>${s}</em>${L.one[k]}${isHold(m) ? "s" : ""}${th ? `<br>or 3x${th}` : ""}</span>`; }).join("")).join("")}</div>
     <h3 style="margin-top:22px">${level ? `${b.name} track, level ${level}` : "Side skill"}</h3><p>${how}</p>${level ? `<p class="soft">Target: ${ids.map(x => DATA.moves[x].name + ", " + goal(DATA.moves[x])).join(" + ")}.</p>` : ""}
@@ -1234,6 +1324,52 @@ function bestsFromToday(id) {
   if (b.one || b.three) state.bests[id] = b; else delete state.bests[id];
 }
 
+/* ===== BODY: weight, estimated load, Muay Thai ===== */
+const weight = () => state.weights.length ? state.weights[state.weights.length - 1].lb : 0;
+const share = id => state.load[id] || DATA.load[id];
+const lbs = n => `${Math.round(n).toLocaleString()} lb`;
+const loadOf = s => s.lb ? s.items.reduce((sum, x) => sum + (DATA.load[x.id] ? x.sets.reduce((a, b) => a + b, 0) * share(x.id) / 100 * s.lb : 0), 0) : 0;
+const hoursSince = iso => (Date.now() - Date.parse(iso)) / 36e5;
+const lastFight = () => [...state.fights].reverse().find(f => hoursSince(f) >= 0 && hoursSince(f) < DATA.fight.hours);
+const lite = track => DATA.fight.tracks.includes(track) && !!lastFight();
+const ago = h => h < 1 ? "less than an hour ago" : `about ${Math.round(h)} ${Math.round(h) === 1 ? "hour" : "hours"} ago`;
+const fightNote = () => lastFight() ? `<div class="note"><p><strong>Legs and Core are 2 sets today, not 3.</strong> You did Muay Thai ${ago(hoursSince(lastFight()))}, and it already worked them hard.</p></div>` : "";
+const localTime = d => new Date(d - new Date(d).getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
+function loadRow(id) {
+  return !DATA.load[id] ? "" : `<div class="rest-set"><span>Estimated load${weight() ? `: about <strong id="lbs">${lbs(weight() * share(id) / 100)}</strong> a rep` : ". Add your weight in Body to see it"}<span class="soft">A rough share of your body weight. Change it if it feels off.</span></span><button data-share="-1" aria-label="Lower share">&minus;</button><b id="share">${share(id)}%</b><button data-share="1" aria-label="Higher share">+</button></div>`;
+}
+let bodyMsg = "";
+function drawBody() {
+  const w = state.weights, first = w[0], now = w[w.length - 1], diff = w.length > 1 ? Math.round((now.lb - first.lb) * 10) / 10 : 0;
+  $("body").innerHTML = `<h1>Body</h1>${bodyMsg ? `<p role="status"><strong>${bodyMsg}</strong></p>` : ""}
+    <div class="log"><h2>Weight</h2>${now ? `<p>${now.lb} lb on ${shortDay(now.on)}${diff ? `. ${diff < 0 ? "Down" : "Up"} ${Math.abs(diff)} lb since ${shortDay(first.on)}` : ""}.</p>` : ""}
+      <div class="count"><button data-add="-1" aria-label="Less">&minus;</button><label><input id="lb" type="number" inputmode="decimal" step="0.1" min="50" max="700" value="${now ? now.lb : ""}" placeholder="0"><span class="soft">pounds</span></label><button data-add="1" aria-label="More">+</button></div>
+      <button class="big" data-body="weigh">Save today's weight</button><p id="lbmsg" role="status"></p></div>
+    <div class="log"><h2>Muay Thai</h2><p class="soft">Log it when you finish. If you lift within ${DATA.fight.hours} hours, Legs and Core drop one set.</p>
+      <label class="when"><span>Finished at</span><input id="when" type="datetime-local" value="${localTime(Date.now())}" max="${localTime(Date.now())}"></label>
+      <button class="big" data-body="fight">Log Muay Thai</button><p id="whenmsg" role="status"></p></div>` +
+    (w.length ? `<h2 class="track">Weigh-ins</h2><ul class="swaps">${w.map((x, i) => [x, i]).reverse().slice(0, 10).map(([x, i]) => `<li class="undo"><span><b>${x.lb} lb</b><span class="soft">${shortDay(x.on)}</span></span><button class="text" data-body="unweigh" data-i="${i}">Delete</button></li>`).join("")}</ul>` : "") +
+    (state.fights.length ? `<h2 class="track">Muay Thai sessions</h2><ul class="swaps">${state.fights.map((x, i) => [x, i]).reverse().slice(0, 10).map(([x, i]) => `<li class="undo"><span><b>${shortDay(x)}</b><span class="soft">${new Date(x).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}</span></span><button class="text" data-body="unfight" data-i="${i}">Delete</button></li>`).join("")}</ul>` : "");
+}
+function bodyAct(act, b) {
+  if (act === "weigh") {
+    const lb = Math.round(Number($("lb").value) * 10) / 10;
+    if (!goodWeight(lb)) { $("lbmsg").textContent = "Enter a weight from 50 to 700 pounds."; return; }
+    state.weights = state.weights.filter(x => dayKey(x.on) !== dayKey()); state.weights.push({ on: new Date().toISOString(), lb }); bodyMsg = `Saved ${lb} lb.`;
+  }
+  if (act === "fight") {
+    const t = new Date($("when").value).getTime();
+    if (isNaN(t) || t > Date.now() + 6e4) { $("whenmsg").textContent = "Pick a time that isn't in the future."; return; }
+    state.fights.push(new Date(Math.min(t, Date.now())).toISOString()); state.fights.sort((x, y) => Date.parse(x) - Date.parse(y)); replan();
+    bodyMsg = lastFight() ? "Muay Thai logged. Legs and Core drop one set if you lift today." : "Muay Thai logged.";
+  }
+  if (act === "unweigh" || act === "unfight") {
+    if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = "Tap again"; return; }
+    state[act === "unweigh" ? "weights" : "fights"].splice(+b.dataset.i, 1); if (act === "unfight") replan(); bodyMsg = "Deleted.";
+  }
+  save(); drawBody(); bodyMsg = ""; if (act === "weigh" || act === "fight") scrollTo(0, 0);
+}
+
 /* ===== LEVELS =====
    Worked out from the saved sessions, never stored, so the count can't drift.
    Only the real move counts: stand-ins and easier options are logged but don't
@@ -1262,7 +1398,7 @@ function progress(s) { // one line per track about the workout just saved
     const real = did.filter(x => x.id === x.for), n = hitsOf(id), top = st.level === b.levels.length;
     if (isHit(id, real)) return [`<strong>${b.name}: target hit.</strong> ${top ? "You're at the top level." : `${n} of ${DATA.rules.sessions} sessions for level ${st.level + 1}.`}`];
     if (top) return [];
-    return [`${b.name}: ${did.some(x => x.id !== x.for) ? "a stand-in was used, so it's logged but doesn't count toward the next level" : "not at target yet"}. Still ${n} of ${DATA.rules.sessions}.`];
+    return [`${b.name}: ${did.some(x => x.lite && x.sets.length < 3) ? "one set less after Muay Thai, so it's logged but doesn't count toward the next level" : did.some(x => x.id !== x.for) ? "a stand-in was used, so it's logged but doesn't count toward the next level" : "not at target yet"}. Still ${n} of ${DATA.rules.sessions}.`];
   });
 }
 function levelScreen(up) {
@@ -1273,7 +1409,7 @@ function levelScreen(up) {
   $("rankup").scrollTop = 0;
 }
 
-const planTrack = id => { const n = state.branches[id].level; return n ? DATA.branches[id].levels[n - 1].map(m => ({ track: id, level: n, for: m, id: today(m), sets: [], left: DATA.targets[DATA.moves[m].target].sets })) : []; };
+const planTrack = id => { const n = state.branches[id].level; return n ? DATA.branches[id].levels[n - 1].map(m => ({ track: id, level: n, for: m, id: today(m), sets: [], ...(lite(id) ? { left: DATA.targets[DATA.moves[m].target].sets - 1, lite: true } : { left: DATA.targets[DATA.moves[m].target].sets }) })) : []; };
 const undone = it => it.id && it.sets.length < it.left && !hurts(it.id); // still has sets to do
 function replan() { // gear or a level changed mid-workout: redo only the tracks you haven't touched
   const D = state.day; if (!D) return;
@@ -1310,11 +1446,11 @@ function drawWorkout() {
     if (!st.level) return `<h2 class="track">${b.name}</h2><p class="soft">No level yet, so it's left out of your workout.</p><button class="big quiet" data-test="${id}">Find my ${b.name} level</button>`;
     return `<h2 class="track">${b.name} <span class="soft">level ${st.level}${st.level < b.levels.length ? `, ${hitsOf(id)} of ${DATA.rules.sessions} at target` : ""}</span></h2>${tooTough(id) ? `<div class="note"><p><strong>${b.name} has been tough ${DATA.rules.toughInARow} sessions running.</strong> Want to step back to ${nameOf(b.levels[st.level - 2])} for a while? Your ranks stay.</p><div class="pair"><button data-stay="${id}">Stay here</button><button class="go" data-back="${id}" data-level="${st.level - 1}" data-sure="1">Go to level ${st.level - 1}</button></div></div>` : ""}<ul class="rows" style="margin-top:6px">` + b.levels[st.level - 1].map(m => {
       const to = today(m), k = to || m, l = to && lastTime(to);
-      return `<li><button data-open="${k}">${svg("pic", drawFigure(k, FIGURES[k].slow ? .2 : 1), view(k))}<span><b>${DATA.moves[k].name}</b><span>${to ? goal(DATA.moves[k]) : "Skipped today"}</span><span class="soft">${to === m ? (l ? `Last time: ${setsText(to, l.sets)}` : muscles(m)) : whyNot(m, to)}</span></span></button></li>`;
+      return `<li><button data-open="${k}">${svg("pic", drawFigure(k, FIGURES[k].slow ? .2 : 1), view(k))}<span><b>${DATA.moves[k].name}</b><span>${to ? (lite(id) ? goal(DATA.moves[k]).replace(/^3/, "2") : goal(DATA.moves[k])) : "Skipped today"}</span><span class="soft">${to === m ? (l ? `Last time: ${setsText(to, l.sets)}` : muscles(m)) : whyNot(m, to)}</span></span></button></li>`;
     }).join("") + `</ul><button class="text" data-test="${id}">Retake the ${b.name} placement test</button>`;
   });
-  $("workout").innerHTML = `<h1>Full-body workout</h1>${saved ? `<div class="note" role="status">${saved}</div>` : ""}<p class="soft">One level from each track, 3 sets of every move.</p>${ready ? `<button class="big" data-live="start">Start workout</button>` : ""}${restRow()}` + rows.join("") +
-    (past ? `<h2 class="track">Last workout</h2><p class="soft">${shortDay(past.start)}, about ${Math.max(1, Math.round((Date.parse(past.end) - Date.parse(past.start)) / 6e4))} min</p>${summary(past)}` : "");
+  $("workout").innerHTML = `<h1>Full-body workout</h1>${saved ? `<div class="note" role="status">${saved}</div>` : ""}<p class="soft">One level from each track, 3 sets of every move.</p>${backupDue() ? `<div class="note"><p><strong>Time for a backup.</strong> ${state.backup ? `Your last one was ${shortDay(state.backup)}.` : "You haven't made one yet."}</p><button class="big quiet" data-gotobackup="1">Go to backup</button></div>` : ""}${ready ? fightNote() : ""}${ready ? `<button class="big" data-live="start">Start workout</button>` : ""}${restRow()}` + rows.join("") +
+    (past ? `<h2 class="track">Last workout</h2><p class="soft">${shortDay(past.start)}, about ${Math.max(1, Math.round((Date.parse(past.end) - Date.parse(past.start)) / 6e4))} min</p>${summary(past)}${loadOf(past) ? `<p>About <strong>${lbs(loadOf(past))}</strong> moved in push-ups, pull-ups and dips. <span class="soft">That's an estimate.</span></p>` : ""}` : "");
 }
 function drawLive() {
   const D = state.day, it = look(), stop = `<div class="pair"><button data-live="next">Next move</button><button data-live="finish">Finish workout</button></div>`;
@@ -1333,6 +1469,7 @@ function drawLive() {
     : !it.id ? "" : `<div class="sets">${Array.from({ length: it.left }, (_, i) => `<button data-set="${i}" ${i > it.sets.length ? "disabled" : ""} aria-pressed="${i === cur.set}" class="${it.sets[i] ? "got" : ""}"><span>Set ${i + 1}</span><b>${it.sets[i] || "&ndash;"}</b></button>`).join("")}</div>
       <div class="facts"><div><span class="soft">Target</span><b>${it.left} x ${aim(id)}${isHold(M) ? " sec" : ""}</b>${M.side ? `<span class="soft">each side, log the weaker</span>` : ""}</div><div><span class="soft">Last time</span><b>${l ? l.sets.join(", ") : "None yet"}</b>${l ? `<span class="soft">${shortDay(l.on)}</span>` : ""}</div></div>
       <button class="figure" data-open="${id}" aria-label="How to do it"><svg class="stage" viewBox="${view(id)}" aria-hidden="true"></svg></button>
+      ${it.lite && it.left < 3 ? `<div class="note"><p><strong>One set less.</strong> You did Muay Thai in the last ${DATA.fight.hours} hours. 2 sets won't count toward your next level.</p><button class="big quiet" data-live="third">Do the third set anyway</button></div>` : ""}
       <button class="big quiet" data-open="${id}">How to do it</button>`) + `${stop}${restRow()}` +
     `<div class="dock">${dock(it, M, more, sore)}</div>`;
   const stage = document.querySelector("#workout .stage"); if (stage && !document.querySelector("dialog[open]")) play(stage, id);
@@ -1367,7 +1504,7 @@ function finish(b) {
   if (!b.dataset.sure && D.items.some(undone)) { b.dataset.sure = 1; b.textContent = "Sets left. Tap again to finish"; return; }
   const n = D.items.reduce((n, x) => n + x.sets.length, 0);
   let up = [], lines = [];
-  if (n) state.sessions.push({ start: D.start, end: new Date(D.last).toISOString(), items: D.items.map(({ track, level, for: f, id, sets, left }) => ({ track, level, for: f, id, sets, left, ...(id && state.hurt[id] === dayKey(D.start) ? { hurt: true } : {}) })) });
+  if (n) state.sessions.push({ start: D.start, end: new Date(D.last).toISOString(), ...(weight() ? { lb: weight() } : {}), items: D.items.map(({ track, level, for: f, id, sets, left, lite }) => ({ track, level, for: f, id, sets, left, ...(lite ? { lite } : {}), ...(id && state.hurt[id] === dayKey(D.start) ? { hurt: true } : {}) })) });
   state.day = null;
   if (n) { up = levelUps(); lines = progress(state.sessions[state.sessions.length - 1]); }
   saved = n ? `Workout saved: ${n} ${n === 1 ? "set" : "sets"}.` : "Nothing was logged, so nothing was saved.";
@@ -1388,6 +1525,7 @@ function live(act, b) {
   if (act === "hurt") pain(it.id, true);
   if (act === "unhurt") pain(it.id, false);
   if (act === "swap") { D.items.splice(D.at + 1, 0, { ...it, id: gentler(it.id, D.items.map(x => x.id)), sets: [], left: Math.max(1, it.left - it.sets.length) }); D.at++; cur = null; }
+  if (act === "third") { it.left++; cur = null; }
   if (act === "less") D.rest -= 15e3;
   if (act === "more") D.rest += 15e3;
   if (act === "go") D.rest = 0;
@@ -1500,9 +1638,9 @@ function testAct(act) {
 }
 
 function showTab(tab, stay) {
-  for (const s of ["tree", "workout", "moves", "gear"]) $(s).hidden = s !== tab;
+  for (const s of ["tree", "workout", "moves", "body", "gear"]) $(s).hidden = s !== tab;
   document.querySelectorAll("nav button").forEach(b => b.dataset.tab === tab ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"));
-  ({ tree: drawTree, workout: drawWorkout, moves: drawMoves, gear: drawGear })[tab]();
+  ({ tree: drawTree, workout: drawWorkout, moves: drawMoves, body: drawBody, gear: drawGear })[tab]();
   if (!stay) scrollTo(0, 0);
 }
 document.addEventListener("click", ev => {
@@ -1514,11 +1652,15 @@ document.addEventListener("click", ev => {
   else if (b.dataset.act) testAct(b.dataset.act);
   else if (b.dataset.gear) { const g = b.dataset.gear; state.gear[g] = !state.gear[g]; b.setAttribute("aria-checked", state.gear[g]); replan(); save(); $("swaps").innerHTML = swapList(); }
   else if (b.dataset.sets) { open.n = +$("count").value || open.n; open.sets = +b.dataset.sets; showSheet(true); }
-  else if (b.dataset.add) { const c = b.closest(".count").querySelector("input"), hold = b.closest(".count").dataset.hold === "1"; c.value = Math.min(999, Math.max(1, (+c.value || 0) + b.dataset.add * (hold ? 5 : 1))); if (c.id === "setn") cur.n = +c.value; }
+  else if (b.dataset.add) { const c = b.closest(".count").querySelector("input"), hold = b.closest(".count").dataset.hold === "1"; c.value = Math.min(999, Math.max(1, Math.round(10 * (+c.value || 0)) / 10 + b.dataset.add * (hold ? 5 : 1))); if (c.id === "setn") cur.n = +c.value; }
   else if (b.dataset.live) live(b.dataset.live, b);
   else if (b.dataset.go) { state.day.at = +b.dataset.go; cur = null; holdT0 = 0; save(); drawWorkout(); scrollTo(0, 0); }
   else if (b.dataset.set) { cur = { at: state.day.at, set: +b.dataset.set, n: 0 }; holdT0 = 0; save(); drawWorkout(); }
   else if (b.dataset.rest) { state.rest = Math.min(300, Math.max(15, state.rest + +b.dataset.rest)); save(); b.parentNode.querySelector("b").textContent = mmss(state.rest); }
+  else if (b.dataset.back2) backupAct(b.dataset.back2);
+  else if (b.dataset.gotobackup) { showTab("gear"); $("backup").scrollIntoView(); }
+  else if (b.dataset.body) bodyAct(b.dataset.body, b);
+  else if (b.dataset.share) { const id = open.id; state.load[id] = Math.min(150, Math.max(1, share(id) + +b.dataset.share)); if (state.load[id] === DATA.load[id]) delete state.load[id]; save(); $("share").textContent = share(id) + "%"; if ($("lbs")) $("lbs").textContent = lbs(weight() * share(id) / 100); }
   else if (b.dataset.stay) { state.branches[b.dataset.stay].stay = new Date().toISOString(); save(); drawWorkout(); }
   else if (b.dataset.back) {
     if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = `Tap again to go back to level ${b.dataset.level}`; return; }
@@ -1536,6 +1678,7 @@ document.addEventListener("click", ev => {
 });
 for (const d of ["sheet", "test"]) $(d).addEventListener("close", () => { stopClock(); cancelAnimationFrame(raf); showTab(document.querySelector("nav [aria-current]").dataset.tab, true); });
 
+document.addEventListener("change", async ev => { if (ev.target.id === "pickfile" && ev.target.files[0]) { const f = ev.target.files[0]; if (f.size > 2e7) { backMsg = "That file is too big to be a backup."; showBackup(); } else offer(await f.text()); } });
 document.addEventListener("input", ev => { if (ev.target.id === "setn") cur.n = +ev.target.value; });
 document.addEventListener("visibilitychange", () => { if (!document.hidden) adopt(); tick(); awake(); });
 
@@ -1544,6 +1687,8 @@ state.opens++;
 save();
 showTab(state.day ? "workout" : "tree");
 awake();
+if (framed && canSave) warn("Test page: your phone may wipe what you log here when it closes. Log real workouts at the app's own web address.");
+try { navigator.storage.persist().catch(() => {}); } catch {} // ask the browser not to clear the save
 setInterval(tick, 250);
 </script>
 </body>
