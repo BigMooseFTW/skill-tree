@@ -1,0 +1,67 @@
+// Browser checks at iPhone width. Run: node tests/check.js (needs Playwright)
+const { chromium } = require("playwright"), U = "file://" + require("path").resolve(__dirname, "../index.html");
+let bad = 0; const ok = (n, c) => { console.log(c ? "PASS" : "FAIL", n); if (!c) bad++; };
+(async () => {
+  const b = await chromium.launch(), c = await b.newContext({ viewport: { width: 375, height: 740 }, hasTouch: true }), p = await c.newPage(), errs = [];
+  p.on("pageerror", e => errs.push(e.message));
+  const st = () => p.evaluate(() => JSON.parse(localStorage.getItem("skilltree.save")));
+  const set = x => p.evaluate(x => localStorage.setItem("skilltree.save", x), x);
+  const T = () => p.textContent("#test"), act = async a => { await p.click(`#test [data-act="${a}"]`); await p.waitForTimeout(60); };
+  const enter = async n => { await p.fill("#tcount", String(n)); await act("done"); }, close = async () => { await p.click("#close"); await p.waitForTimeout(60); };
+  const fits = () => p.evaluate(() => document.documentElement.scrollWidth <= 375);
+  await p.goto(U);
+
+  // data
+  ok("every move has a figure, ladder, valid gear, swaps and a place on the tree", await p.evaluate(() => Object.entries(DATA.moves).every(([k, m]) => FIGURES[k] && WEB[m.muscle].at[k] && (m.also || []).every(x => DATA.muscles[x]) && DATA.ladders[m.target] && DATA.targets[m.target] && m.cues.length && m.gear.every(g => DATA.gear[g]) && (m.swap || []).every(x => DATA.moves[x]) && (!m.from || DATA.moves[m.from]))));
+  ok("30 workout moves in 5 tracks of 5", await p.evaluate(() => { const B = Object.values(DATA.branches); return B.length === 5 && B.every(b => b.levels.length === 5) && B.flatMap(b => b.levels.flat()).length === 30; }));
+  ok("no two moves share a spot", await p.evaluate(() => Object.values(WEB).every(w => { const a = Object.values(w.at); return a.every((x, i) => a.every((y, j) => i === j || Math.hypot(x[0] - y[0], x[1] - y[1]) > 90)); })));
+  ok("rank examples", await p.evaluate(() => { const f = (o, t) => rankName(rankOf("push-floor", { one: o, three: t })); return f(1, 0) === "Bronze I" && f(10, 0) === "Bronze III" && f(25, 0) === "Silver III" && f(0, 10) === "Silver III" && f(0, 0) === "Unranked"; }));
+  ok("ladders ascend; every target is Silver III", await p.evaluate(() => Object.values(DATA.ladders).every(L => ["one", "three"].every(w => { const a = L[w].filter(x => x !== null); return L[w].length === 15 && a.every((x, i) => !i || x > a[i - 1]); })) && Object.keys(DATA.moves).every(m => { const t = DATA.targets[DATA.moves[m].target]; return rankName(rankOf(m, { one: 0, three: t.reps || t.secs })) === "Silver III"; })));
+  ok("swaps always fit the gear, in all 16 combinations", await p.evaluate(() => { const g = Object.keys(DATA.gear); let good = true; for (let i = 0; i < 16; i++) { g.forEach((k, j) => state.gear[k] = !!(i >> j & 1)); for (const m in DATA.moves) { const d = doable(m); if (d && missing(DATA.moves[d]).length || !missing(DATA.moves[m]).length && d !== m) good = false; } } g.forEach(k => state.gear[k] = true); return good; }));
+
+  // saves
+  await set(JSON.stringify({ v: 1, since: "2026-12-28T13:05:00.000Z", opens: 4, gear: { trx: false, bar: true, wall: true, floor: true }, branches: { push: { level: 3, hits: 0 } } }));
+  await p.reload(); let s = await st();
+  ok("step 1 save upgrades and keeps its data", s.v === 2 && s.opens === 5 && s.gear.trx === false && s.branches.push.level === 3);
+  await set("{oops"); await p.reload(); ok("damaged save is kept aside", await p.evaluate(() => localStorage.getItem("skilltree.save.damaged") === "{oops" && !document.getElementById("warn").hidden));
+  await set('{"v":99}'); await p.reload(); ok("newer save is untouched", await p.evaluate(() => localStorage.getItem("skilltree.save") === '{"v":99}'));
+  await set('{"v":2,"gear":null,"bests":{"nope":{"one":3},"plank":{"one":-4}},"branches":{"push":{"level":77}},"test":{"id":"zz","level":2}}'); await p.reload(); s = await st();
+  ok("odd values are repaired", s.branches.push.level === 3 && !s.bests.nope && s.bests.plank.one === 0 && s.test === null);
+  await p.evaluate(() => localStorage.clear()); await p.reload();
+
+  // tree and sheet
+  ok("tree fits 375px", await fits());
+  ok("tap targets at least 44px", await p.evaluate(() => [...document.querySelectorAll("#tree button")].every(x => { const r = x.getBoundingClientRect(); return r.width >= 44 && r.height >= 44; })));
+  await p.click('[data-open="push-floor"]'); await p.fill("#count", "10"); await p.click("#logit");
+  ok("rank up shown", (await p.textContent("#rankup")).includes("Bronze III")); await p.click("#onward");
+  await p.fill("#count", "4"); await p.click("#logit"); ok("lower result keeps best", (await st()).bests["push-floor"].one === 10);
+  await p.fill("#count", "2.5"); await p.click("#logit"); ok("bad number refused", (await p.textContent("#logmsg")).includes("whole number"));
+  await p.fill("#count", "10"); await p.click('[data-sets="3"]'); await p.click("#logit"); ok("3x10 gives Silver III", (await p.textContent("#rankName")) === "Silver III"); await p.click("#onward");
+  ok("sheet fits 375px", await p.evaluate(() => { const e = document.querySelector("#sheet .scrolls"); return e.scrollWidth <= e.clientWidth; }));
+  ok("rank doesn't change level", (await st()).branches.push.level === 3);
+  await p.click("#up"); ok("Harder goes to level 4", (await p.textContent("#sheetName")) === "Feet-up push-up"); ok("lock explained", (await p.textContent("#sheet")).includes("Hit the target on Floor push-up in 2 separate sessions")); await p.click("#down"); await close();
+  await p.click('[data-open="wall-hs"]'); ok("side skill explained", (await p.textContent("#sheet")).includes("side skill")); await p.click('[data-add="1"]'); ok("holds step by 5", await p.inputValue("#count") === "15"); await close();
+  await p.reload(); ok("rank survives a reload", (await p.getAttribute('[data-open="push-floor"]', "aria-label")).includes("Silver III"));
+  await p.click('[data-open="push-floor"]'); await p.click("#wipe"); ok("clear asks first", !!(await st()).bests["push-floor"]); await p.click("#wipe"); ok("clear works", !(await st()).bests["push-floor"]); await close();
+
+  // placement
+  await p.click("#tree .big[data-test]"); ok("starts at level 3", (await T()).includes("Pull test, level 3")); await enter(7); ok("7 reps misses", (await T()).includes("level 2"));
+  await p.reload(); ok("test can be resumed", (await p.textContent("#tree")).includes("Resume")); await p.click("#tree .big[data-test]"); await enter(8);
+  ok("8 passes; nothing applied until confirmed", (await T()).includes("Pull: level 2") && (await st()).branches.pull.level === null); await act("use"); ok("Pull is level 2", (await st()).branches.pull.level === 2);
+  await p.click("[data-tab=workout]"); await p.click("#workout [data-test=legs]"); await enter(8); ok("offers the next level", (await T()).includes("try level 4")); await act("up"); await act("miss"); ok("miss at 4 places at 3", (await T()).includes("Legs: level 3")); await act("use");
+  await p.click("[data-tab=workout]"); await p.click("#workout [data-test=core]"); await act("clock"); await p.waitForTimeout(2300); await act("clock"); ok("hold timer counts", ["2", "3"].includes(await p.inputValue("#tcount"))); await act("miss"); await act("miss"); await act("miss"); ok("lowest is level 1", (await T()).includes("Core: level 1")); await act("use");
+  await p.click("[data-tab=workout]"); await p.click("#workout [data-test=arms]"); await enter(9); ok("both moves are tested", (await T()).includes("One-leg calf raise")); await enter(8); await act("up"); await enter(30); await enter(8); await act("up"); ok("chin-up mark is 5", (await T()).includes("Pass: 5 clean reps")); await enter(5); await enter(30); await act("use");
+  ok("full-body preview has all 5 tracks at your levels", await p.evaluate(() => document.querySelectorAll("#workout .track").length === 5 && ["Floor push-up", "TRX row, leaning back", "Split squat", "Dead bug", "Chin-up", "Towel hang"].every(n => document.getElementById("workout").textContent.includes(n)))); ok("workout fits 375px", await fits());
+  await p.click("[data-tab=tree]"); ok("all placed", (await st()).branches.arms.level === 5 && await p.locator("#tree .big[data-test]").count() === 0);
+
+  // gear
+  await p.click("[data-tab=moves]"); ok("moves list is complete and fits", await p.evaluate(() => document.querySelectorAll("#moves .rows button").length === Object.keys(DATA.moves).length) && await fits());
+  await p.click("[data-tab=gear]"); await p.click("[data-gear=trx]"); const g = await p.textContent("#swaps"); ok("swaps and skips are listed", g.includes("Swapped for Shoulder-blade pull-up") && g.includes("Skipped")); ok("gear fits 375px", await fits());
+  await p.click("[data-tab=workout]"); ok("workout shows the swap", (await p.textContent("#workout")).includes("Stands in for TRX row, leaning back")); await p.click("[data-tab=tree]"); await p.click('[data-open="row-lean"]'); await p.click("#sheet .note [data-open]"); ok("stand-in opens", (await p.textContent("#sheetName")) === "Shoulder-blade pull-up"); await close();
+  await p.click("[data-tab=workout]"); await p.click("#workout [data-test=pull]");
+  ok("test blocked without the gear", (await T()).includes("switched off")); 
+  const q = await c.newPage(); q.on("pageerror", e => errs.push(e.message)); await q.addInitScript(() => Object.defineProperty(window, "localStorage", { get() { throw new Error("no"); } })); await q.goto(U);
+  ok("works with storage blocked, and says so", await q.isVisible("#warn") && await q.locator(".node").count() > 70);
+  ok("no script errors " + errs, !errs.length);
+  await b.close(); process.exit(bad ? 1 : 0);
+})();
