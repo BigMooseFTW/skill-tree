@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Skill Tree</title>
-<meta name="claude:search" content="A calisthenics skill tree tracker for a phone. Five branches of moves climb through five ranks, and tapping a move shows a small animated line figure with form cues and the target to hit. Dark, large buttons, saved on the device. Also known as a bodyweight workout or progression tracker.">
+<meta name="claude:search" content="A calisthenics skill tree tracker for a phone. Five branches of moves, each move with its own rank ladder from Bronze to Diamond. Tapping a move shows a small animated line figure with form cues, and logging a set can raise its rank. Dark, large buttons, saved on the device. Also known as a bodyweight workout or progression tracker.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0d1411">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -27,8 +27,8 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;touch-
 #map>svg{position:absolute;inset:0;width:100%;height:100%}
 #map button{position:absolute;width:17%;aspect-ratio:1;transform:translate(-50%,-50%);padding:0}
 #map button svg{width:100%;height:100%;display:block;overflow:visible}
-#map .name{position:absolute;transform:translateX(-50%);font:800 17px/1 var(--head);text-align:center;width:20%}
-.now svg{filter:drop-shadow(0 0 9px var(--t))}
+#map .name{position:absolute;transform:translate(-50%,-100%);font:800 17px/1 var(--head);text-align:center;width:20%}
+.now svg{border-radius:50%;box-shadow:0 0 0 4px var(--bg),0 0 0 7px var(--go),0 0 22px 6px #ffd24a88}
 .rows{list-style:none;margin:18px 0 0;padding:0}
 .rows button{display:flex;align-items:center;gap:14px;width:100%;min-height:76px;text-align:left;padding:10px 0;border-top:1px solid #2c3a33}
 .rows .pic{flex:none;width:76px;height:64px}
@@ -54,6 +54,23 @@ dialog::backdrop{background:#000b}
 .pair{display:flex;gap:8px;margin-top:12px}
 .pair button{flex:1;min-height:50px;border-radius:12px;background:#2a3831;font-weight:600;font-size:16px;line-height:1.15;padding:4px 8px}
 .pair [aria-pressed=true]{background:var(--ink);color:#0d1411}
+.log{background:#0f1713;border-radius:16px;padding:16px;margin-top:14px}
+.count{display:flex;align-items:center;gap:10px;margin:12px 0}
+.count button{flex:none;width:72px;height:72px;border-radius:16px;background:#2a3831;font-size:36px;font-weight:700}
+.count label{flex:1;text-align:center}.count span{display:block}
+.count input{width:100%;border:0;background:none;color:inherit;font:800 48px/1 var(--head);text-align:center;appearance:textfield;-moz-appearance:textfield}
+.count input::-webkit-inner-spin-button{display:none}
+.big{width:100%;min-height:60px;border-radius:14px;background:var(--go);color:#17130a;font-weight:800;font-size:19px}
+.big.quiet{background:#2a3831;color:inherit;font-size:17px;margin:16px 0}
+.ladder{display:grid;grid-template-columns:1.15fr 1fr 1fr 1fr;gap:6px;align-items:center;margin-top:10px;font-size:15px;line-height:1.25}
+.ladder b{font:800 18px/1 var(--head)}
+.ladder span{background:#0f1713;border-radius:10px;padding:6px 2px;text-align:center;min-height:62px;font-weight:600}
+.ladder em{display:block;font-style:normal;font-size:13px;opacity:.8}.ladder .got{color:#10130f}
+#rankup{margin:0;max-width:none;width:100%;height:100dvh;max-height:none;border-radius:0;text-align:center;background:radial-gradient(circle at 50% 36%,color-mix(in srgb,var(--t) 55%,#0d1411),#0d1411 68%)}
+#rankup>div{margin:auto;width:100%;max-width:420px;padding:20px 24px calc(20px + env(safe-area-inset-bottom))}
+#rankup h1{font-size:54px;color:var(--t)}#rankup h2{margin:6px 0 10px}#rankup p{font-size:20px}#rankup button{margin-top:28px}
+.huge{width:210px;height:230px;overflow:visible}
+@media(prefers-reduced-motion:no-preference){.huge{animation:pop .5s cubic-bezier(.2,1.6,.4,1)}@keyframes pop{from{transform:scale(.3) rotate(-20deg);opacity:0}}}
 .foot{display:flex;gap:10px;padding:12px 18px calc(12px + env(safe-area-inset-bottom));border-top:1px solid #2c3a33}
 .foot button{flex:1;min-height:58px;border-radius:14px;background:#2a3831;font-weight:700}
 .foot .go{background:var(--go);color:#17130a}
@@ -77,18 +94,23 @@ nav [aria-current]{color:#17130a;background:var(--go)}
 <dialog id="sheet" aria-labelledby="sheetName"><div class="scrolls"></div>
   <div class="foot"><button id="down">Easier</button><button id="close" class="go">Close</button><button id="up">Harder</button></div>
 </dialog>
+<dialog id="rankup" aria-labelledby="rankName"></dialog>
 <script>
 /* =====================================================================
    EDIT ME: every move, target, rank and piece of gear lives in DATA.
 
-   tiers     the five ranks, one per level. Rename or recolor freely.
+   tiers     the rank names, lowest first. Each tier has steps I, II, III.
+   ladders   what each rank takes, 15 numbers from the first tier's I to
+             the last tier's III. "one" is a best single set, "three" is
+             the number hit in all of 3 sets. Either one earns the rank.
+             null means only a single set counts. Holds are in seconds.
    gear      what can be ticked. "on" is the starting value.
    targets   what counts as hitting a target. sets x reps, or sets x secs.
    branches  each has "levels", easiest first. A level is a list of move
              ids, so ["trx-curl-tall","calf-two"] means both moves.
    start     the level a branch starts at. null = needs a placement test.
    moves     name    what you see
-             target  a key from "targets"
+             target  a key from "targets", which also picks its ladder
              side    true if the target is for each side
              gear    ids of the gear it needs (wall and floor count too)
              cues    two or three short form reminders
@@ -96,12 +118,21 @@ nav [aria-current]{color:#17130a;background:var(--go)}
    ===================================================================== */
 const DATA = {
   tiers: [
-    { name: "Chalk",    color: "#f1efe6" },
-    { name: "Iron",     color: "#e0976a" },
-    { name: "Steel",    color: "#86bdf0" },
-    { name: "Titanium", color: "#c3a6ff" },
-    { name: "Obsidian", color: "#ff7a86" }
+    { name: "Bronze",   color: "#e0935c" },
+    { name: "Silver",   color: "#d5dde3" },
+    { name: "Gold",     color: "#f7c843" },
+    { name: "Platinum", color: "#6fd8c4" },
+    { name: "Diamond",  color: "#8fb8ff" }
   ],
+  //          Bronze            Silver       Gold         Platinum       Diamond
+  ladders: {
+    reps:  { one:   [1, 5, 10,         15, 20, 25,  30, 35, 40,  45, 50, 60,    70, 85, 100],
+             three: [null, null, null,  6, 8, 10,   12, 15, 18,  20, 22, 25,    30, 35, 40] },
+    hold:  { one:   [5, 10, 20,        30, 45, 60,  75, 90, 105, 120, 150, 180, 210, 240, 300],
+             three: [null, null, null, 15, 20, 30,  40, 50, 60,  70, 80, 90,    105, 120, 150] },
+    heavy: { one:   [1, 2, 3,           5, 7, 8,    10, 12, 14,  16, 18, 20,    23, 26, 30],
+             three: [null, null, null,  3, 4, 5,    6, 7, 8,     9, 10, 11,     12, 14, 16] }
+  },
   gear: {
     trx:   { name: "TRX straps",  on: true },
     bar:   { name: "Pull-up bar", on: true },
@@ -118,7 +149,7 @@ const DATA = {
     pull: { name: "Pull", start: null, levels: [["row-tall"], ["row-lean"], ["row-low"], ["pull-lower"], ["pull-up"]] },
     legs: { name: "Legs", start: null, levels: [["wall-sit"], ["squat-trx"], ["split-squat"], ["split-trx"], ["one-leg"]] },
     core: { name: "Core", start: null, levels: [["dead-bug"], ["plank"], ["side-plank"], ["knee-raise"], ["leg-raise"]] },
-    arms: { name: "Arms", start: null, levels: [["curl-tall", "calf-two"], ["triceps", "calf-slow"], ["curl-lean", "calf-one"], ["dead-hang", "calf-one-slow"], ["chin-up", "towel-hang"]] }
+    arms: { name: "Arms & Calves", start: null, levels: [["curl-tall", "calf-two"], ["triceps", "calf-slow"], ["curl-lean", "calf-one"], ["dead-hang", "calf-one-slow"], ["chin-up", "towel-hang"]] }
   },
   moves: {
     "push-wall":   { name: "Wall push-up", target: "reps", gear: ["wall"], cues: ["Hands at chest height, feet a step back.", "Keep one straight line from head to heels.", "Bring your chest to the wall, then press away."] },
@@ -270,19 +301,23 @@ function play(svg, id) {
    SAVING: one record in localStorage, with a version number.
    Raise VERSION and add a step to MIGRATE when the shape changes.
    ===================================================================== */
-const KEY = "skilltree.save", VERSION = 1;
-const MIGRATE = { /* 1: old => ({ ...old, v: 2, somethingNew: [] }) */ };
+const KEY = "skilltree.save", VERSION = 2;
+const MIGRATE = {
+  1: old => ({ ...old, v: 2, bests: {} })   // ranks moved from branches to moves
+};
 let canSave = true;
 const obj = x => x && typeof x === "object" && !Array.isArray(x) ? x : {};
-function fresh() { return { v: VERSION, since: new Date().toISOString(), opens: 0, gear: {}, branches: {} }; }
+function fresh() { return { v: VERSION, since: new Date().toISOString(), opens: 0, gear: {}, branches: {}, bests: {} }; }
 function tidy(s) { // fill in anything missing, so new moves or gear never break an old save
-  const gear = obj(s.gear), br = obj(s.branches), out = { ...s, gear: {}, branches: {}, opens: Number(s.opens) || 0 };
+  const gear = obj(s.gear), br = obj(s.branches), out = { ...s, gear: {}, branches: {}, bests: {}, opens: Number(s.opens) || 0 };
   if (isNaN(Date.parse(s.since))) out.since = new Date().toISOString();
   for (const id in DATA.gear) out.gear[id] = typeof gear[id] === "boolean" ? gear[id] : DATA.gear[id].on;
   for (const id in DATA.branches) {
     const b = obj(br[id]), max = DATA.branches[id].levels.length;
     out.branches[id] = { level: Number.isInteger(b.level) && b.level >= 1 && b.level <= max ? b.level : DATA.branches[id].start, hits: b.hits === 1 || b.hits === 2 ? b.hits : 0 };
   }
+  const bests = obj(s.bests), num = x => Number.isInteger(x) && x > 0 && x < 1000 ? x : 0;
+  for (const id in bests) if (DATA.moves[id]) out.bests[id] = { one: num(obj(bests[id]).one), three: num(obj(bests[id]).three) };
   return out;
 }
 function warn(msg) { const w = document.getElementById("warn"); w.textContent = msg; w.hidden = false; }
@@ -309,18 +344,31 @@ function save() {
   catch { warn("That change couldn't be saved. Your phone's storage may be full or blocked."); }
 }
 
-/* ===== RANKS ===== */
+/* ===== RANKS =====
+   Each move has its own rank, 0 (unranked) to 15 (top tier, step III). */
 const STEPS = ["I", "II", "III"];
-const rankName = b => b.level ? `${DATA.tiers[b.level - 1].name} ${STEPS[b.hits]}` : "Not placed yet";
-// tier badges gain a side as you climb: triangle, square, pentagon, hexagon, then a cut gem
-function badge(level, kind, steps = -1) {
-  const n = [3, 4, 5, 6, 8][level - 1], c = DATA.tiers[level - 1].color, on = kind !== "locked";
-  const ring = (r, cy = 30) => Array.from({ length: n }, (_, i) => { const a = i / n * 2 * Math.PI - Math.PI / 2 + (n === 8 ? Math.PI / 8 : 0); return [30 + r * Math.cos(a), cy + r * Math.sin(a)].map(v => v.toFixed(1)).join(); });
-  const cy = n === 3 ? 34 : 30, o = ring(25, cy), m = ring(12, cy);
-  let s = `<polygon points="${o.join(" ")}" fill="${on ? c : "#0d1411"}" stroke="${on ? c : "#7b8d83"}" stroke-width="4" stroke-linejoin="round"/>`;
-  if (on) s += o.map((p, i) => `<path d="M${p}L${o[(i + 1) % n]}L${m[(i + 1) % n]}L${m[i]}Z" fill="#000" opacity="${(.1 + .3 * i / n).toFixed(2)}"/>`).join("") + `<polygon points="${m.join(" ")}" fill="#fff" opacity=".45"/>`;
-  else s += `<text x="30" y="${cy + 7}" text-anchor="middle" font-size="20" font-weight="700" fill="#b9c6bd">${level}</text>`;
-  if (steps >= 0) for (let i = 0; i < 3; i++) s += `<rect x="${12 + i * 13}" y="61" width="10" height="5" rx="2" fill="${i <= steps ? c : "#46554c"}"/>`;
+const ladder = id => DATA.ladders[DATA.moves[id].target];
+const unit = (id, n) => DATA.moves[id].target === "hold" ? `${n} sec` : `${n} ${n === 1 ? "rep" : "reps"}`;
+function rankOf(id, b = state.bests[id]) {
+  if (!b) return 0;
+  const L = ladder(id), one = Math.max(b.one, b.three); // 3 sets of 10 also means one set of 10
+  let r = 0;
+  L.one.forEach((n, i) => { if (one >= n || (L.three[i] !== null && b.three >= L.three[i])) r = i + 1; });
+  return r;
+}
+const rankName = r => r ? `${DATA.tiers[Math.floor((r - 1) / 3)].name} ${STEPS[(r - 1) % 3]}` : "Unranked";
+const needs = (id, r) => { const L = ladder(id), t = L.three[r - 1]; return unit(id, L.one[r - 1]) + " in one set" + (t ? ` or 3 x ${t}` : ""); };
+const nodeRank = ids => Math.max(...ids.map(m => rankOf(m)));
+// Ranked badges gain sides with each tier: triangle, square, pentagon, hexagon, cut gem.
+// An unranked move is a plain ring with its level number.
+function badge(r, level, locked) {
+  if (!r) return `<circle cx="30" cy="30" r="24" fill="#0d1411" stroke="${locked ? "#66776d" : "#f6f4ea"}" stroke-width="4"/><text x="30" y="37" text-anchor="middle" font-size="20" font-weight="700" fill="${locked ? "#b9c6bd" : "#f6f4ea"}">${level}</text>`;
+  const tier = Math.floor((r - 1) / 3), n = [3, 4, 5, 6, 8][tier] || 8, c = DATA.tiers[tier].color, cy = n === 3 ? 34 : 30;
+  const ring = d => Array.from({ length: n }, (_, i) => { const a = i / n * 2 * Math.PI - Math.PI / 2 + (n === 8 ? Math.PI / 8 : 0); return [30 + d * Math.cos(a), cy + d * Math.sin(a)].map(v => v.toFixed(1)).join(); });
+  const o = ring(25), m = ring(12);
+  let s = `<polygon points="${o.join(" ")}" fill="${c}" stroke="${c}" stroke-width="4" stroke-linejoin="round"/>`;
+  s += o.map((p, i) => `<path d="M${p}L${o[(i + 1) % n]}L${m[(i + 1) % n]}L${m[i]}Z" fill="#000" opacity="${(.1 + .3 * i / n).toFixed(2)}"/>`).join("") + `<polygon points="${m.join(" ")}" fill="#fff" opacity=".45"/>`;
+  for (let i = 0; i < 3; i++) s += `<rect x="${12 + i * 13}" y="61" width="10" height="5" rx="2" fill="${i <= (r - 1) % 3 ? c : "#46554c"}"/>`;
   return s;
 }
 const svg = (cls, inner, box = "0 0 60 60") => `<svg class="${cls}" viewBox="${box}" aria-hidden="true">${inner}</svg>`;
@@ -341,22 +389,23 @@ function drawTree() {
   ids.forEach((id, i) => {
     const b = DATA.branches[id], st = state.branches[id], [x, y] = pos(i, 1), top = pos(i, b.levels.length);
     lines += `<path d="M${W / 2} ${H}C${W / 2} ${H - 34} ${x} ${H - 8} ${x} ${y}L${top}" fill="none" stroke="#46554c" stroke-width="5"/>`;
-    if (st.level) { const now = pos(i, st.level); lines += `<path d="M${W / 2} ${H}C${W / 2} ${H - 34} ${x} ${H - 8} ${x} ${y}L${now}" fill="none" stroke="${DATA.tiers[st.level - 1].color}" stroke-width="5"/>`; }
+    if (st.level) lines += `<path d="M${W / 2} ${H}C${W / 2} ${H - 34} ${x} ${H - 8} ${x} ${y}L${pos(i, st.level)}" fill="none" stroke="#5fbf83" stroke-width="5"/>`;
     b.levels.forEach((ms, k) => {
       const l = k + 1, [nx, ny] = pos(i, l), kind = !st.level || l > st.level ? "locked" : l === st.level ? "now" : "passed";
-      const label = `${b.name} level ${l}, ${nameOf(ms)}, ${!st.level ? "not placed yet" : kind === "now" ? "current, " + rankName(st) : kind}`;
-      nodes += `<button class="${kind}" data-open="${id}:${l}" aria-label="${label}" style="--t:${DATA.tiers[k].color};left:${nx / W * 100}%;top:${ny / H * 100}%">${svg("", badge(l, kind, kind === "now" ? st.hits : -1))}</button>`;
+      const r = nodeRank(ms), label = `${b.name} level ${l}, ${nameOf(ms)}, ${rankName(r)}, ${!st.level ? "not placed yet" : kind === "now" ? "your current level" : kind}`;
+      nodes += `<button class="${kind}" data-open="${id}:${l}" aria-label="${label}" style="left:${nx / W * 100}%;top:${ny / H * 100}%">${svg("", badge(r, l, kind === "locked"))}</button>`;
     });
-    nodes += `<div class="name" style="left:${x / W * 100}%;top:${(top[1] - 52) / H * 100}%">${b.name}</div>`;
+    nodes += `<div class="name" style="left:${x / W * 100}%;top:${(top[1] - 33) / H * 100}%">${b.name}</div>`;
   });
-  const placed = ids.filter(id => state.branches[id].level).length;
-  $("tree").innerHTML = `<h1>Skill Tree</h1><p class="soft">${placed === n ? "All branches are placed." : `${placed} of ${n} branches placed.`} Tap any badge to see the move.</p>
+  const all = Object.keys(DATA.moves), ranked = all.filter(m => rankOf(m)).length;
+  $("tree").innerHTML = `<h1>Skill Tree</h1><p class="soft">${ranked} of ${all.length} moves ranked. Tap any badge to see the move and log a set.</p>
     <div id="map">${svg("", lines, `0 0 ${W} ${H}`)}${nodes}</div>
-    <ul class="rows">${ids.map(id => { const st = state.branches[id], b = DATA.branches[id]; return `<li><button data-open="${id}:${st.level || 1}">${svg("badge", st.level ? badge(st.level, "now", st.hits) : badge(1, "locked"))}<span><b>${b.name}: ${rankName(st)}</b><span class="soft">${st.level ? nameOf(b.levels[st.level - 1]) : "Placement test comes next"}</span></span></button></li>`; }).join("")}</ul>`;
+    <p class="soft">The yellow ring marks your level in each branch.</p>
+    <ul class="rows">${ids.map(id => { const st = state.branches[id], b = DATA.branches[id], l = st.level || 1, ms = b.levels[l - 1]; return `<li><button data-open="${id}:${l}">${svg("badge", badge(nodeRank(ms), l, !st.level))}<span><b>${b.name}: ${st.level ? "Level " + l : "Not placed yet"}</b><span class="soft">${st.level ? ms.map(m => `${DATA.moves[m].name}, ${rankName(rankOf(m))}`).join("<br>") : "Placement test comes next"}</span></span></button></li>`; }).join("")}</ul>`;
 }
 function drawMoves() {
   $("moves").innerHTML = `<h1>Moves</h1>` + Object.entries(DATA.branches).map(([id, b]) => `<h2 style="margin-top:26px">${b.name}</h2><ul class="rows" style="margin-top:8px">` +
-    b.levels.flatMap((ms, k) => ms.map((m, j) => `<li><button data-open="${id}:${k + 1}:${j}">${svg("pic", drawFigure(m, FIGURES[m].slow ? .2 : 1), view(m))}<span><b>${DATA.moves[m].name}</b><span class="soft">${DATA.tiers[k].name}, ${goal(DATA.moves[m])}</span></span></button></li>`)).join("") + `</ul>`).join("");
+    b.levels.flatMap((ms, k) => ms.map((m, j) => `<li><button data-open="${id}:${k + 1}:${j}">${svg("pic", drawFigure(m, FIGURES[m].slow ? .2 : 1), view(m))}<span><b>${DATA.moves[m].name}</b><span class="soft">Level ${k + 1}, ${rankName(rankOf(m))}</span></span></button></li>`)).join("") + `</ul>`).join("");
 }
 function drawGear() {
   const day = new Date(state.since).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
@@ -365,31 +414,57 @@ function drawGear() {
     `<h2 style="margin-top:32px">Saved data</h2><p>${canSave ? `Opened ${state.opens} ${state.opens === 1 ? "time" : "times"} since ${day}.` : "Saving is off."}</p><p class="soft">If that number goes back to 1, your phone cleared the app's data.</p>`;
 }
 
-let open = null; // what the sheet is showing: { id, level, pick }
-function showSheet() {
-  const { id, level, pick } = open, b = DATA.branches[id], st = state.branches[id], ids = b.levels[level - 1], m = DATA.moves[ids[pick]], gone = missing(m);
-  const prev = level > 1 ? nameOf(b.levels[level - 2]) : "";
-  const how = !st.level ? "This branch needs a placement test before it has a rank."
+let open = null; // what the sheet is showing: { id, level, pick, sets, n }
+function showSheet(keep) {
+  const { id, level, pick } = open, b = DATA.branches[id], st = state.branches[id], ids = b.levels[level - 1], mid = ids[pick], m = DATA.moves[mid], gone = missing(m);
+  const r = rankOf(mid), best = state.bests[mid], L = ladder(mid), box = document.querySelector(".scrolls"), at = keep ? box.scrollTop : 0;
+  if (!keep) { open.sets = 1; open.n = DATA.targets[m.target].reps || DATA.targets[m.target].secs; }
+  const how = !st.level ? "This branch needs a placement test before you have a level."
     : level < st.level ? "Passed. You're already above this level."
-    : level > st.level ? `Locked. Hit the target on ${prev} in 2 separate sessions to open it.`
-    : `You're here. Hit ${ids.length > 1 ? "both targets" : "the target"} in ${2 - st.hits} more separate ${st.hits === 1 ? "session" : "sessions"} to finish this tier.`;
-  const kind = st.level && level <= st.level ? "now" : "locked";
-  document.querySelector(".scrolls").innerHTML = `<div class="top">${svg("badge", badge(level, kind))}<div><div class="soft">${b.name}, ${DATA.tiers[level - 1].name}</div><h2 id="sheetName">${m.name}</h2></div></div>
+    : level > st.level ? `Locked for workouts. Hit the target on ${nameOf(b.levels[level - 2])} in 2 separate sessions to open it. You can still rank it.`
+    : `Your current level. Sessions at target: ${st.hits} of 2${ids.length > 1 ? " (both moves count together)" : ""}.`;
+  box.innerHTML = `<div class="top">${svg("badge", badge(r, level, false))}<div><div class="soft">${b.name}, level ${level}</div><h2 id="sheetName">${m.name}</h2></div></div>
     ${ids.length > 1 ? `<div class="pair">${ids.map((x, i) => `<button data-pick="${i}" aria-pressed="${i === pick}">${DATA.moves[x].name}</button>`).join("")}</div>` : ""}
-    <svg class="stage" viewBox="${view(ids[pick])}" role="img" aria-label="Animated figure showing the ${m.name}"></svg>
-    <div class="target">${goal(m)}</div><p>${how}</p>
+    <svg class="stage" viewBox="${view(mid)}" role="img" aria-label="Animated figure showing the ${m.name}"></svg>
+    <ul>${m.cues.map(c => `<li>${c}</li>`).join("")}</ul>
     ${gone.length ? `<p><strong>Needs ${gone.join(" and ")}, which you've switched off.</strong></p>` : ""}
-    <ul>${m.cues.map(c => `<li>${c}</li>`).join("")}</ul>`;
+    <div class="target">${rankName(r)}</div>
+    <p>${r < 15 ? `Next: ${rankName(r + 1)} at ${needs(mid, r + 1)}${m.side ? ", each side" : ""}.` : "Top rank. Nothing left to climb here."}</p>
+    ${best ? `<p class="soft">Best: ${[best.one && unit(mid, best.one) + " in one set", best.three && `3 x ${best.three}`].filter(Boolean).join(", ")}</p>` : ""}
+    <div class="log"><h3>Log a result</h3>
+      <div class="pair"><button data-sets="1" aria-pressed="${open.sets === 1}">One set</button><button data-sets="3" aria-pressed="${open.sets === 3}">Same in all 3 sets</button></div>
+      <div class="count"><button data-add="-1" aria-label="Less">&minus;</button><label><input id="count" type="number" inputmode="numeric" min="1" max="999" value="${open.n}"><span class="soft">${m.target === "hold" ? "seconds" : "reps"}${m.side ? " each side" : ""}</span></label><button data-add="1" aria-label="More">+</button></div>
+      <button id="logit" class="big">Save result</button><p id="logmsg" role="status"></p></div>
+    <h3 style="margin-top:22px">Rank ladder</h3>
+    <div class="ladder">${DATA.tiers.map((t, i) => `<b style="color:${t.color}">${t.name}</b>` + STEPS.map((s, j) => { const k = i * 3 + j, th = L.three[k]; return `<span${k < r ? ` class="got" style="background:${t.color}"` : ""}><em>${s}</em>${L.one[k]}${m.target === "hold" ? "s" : ""}${th ? `<br>or 3x${th}` : ""}</span>`; }).join("")).join("")}</div>
+    <h3 style="margin-top:22px">Opening the next level</h3><p>${how}</p><p class="soft">Target: ${goal(m)}.</p>
+    ${best ? `<button id="wipe" class="big quiet">Clear this move's rank</button>` : ""}`;
   $("down").disabled = level === 1; $("up").disabled = level === b.levels.length;
   if (!$("sheet").open) $("sheet").showModal();
-  document.querySelector(".scrolls").scrollTop = 0;
-  play(document.querySelector(".stage"), ids[pick]);
+  box.scrollTop = at;
+  play(document.querySelector(".stage"), mid);
 }
-function showTab(tab) {
+function logResult() {
+  const mid = DATA.branches[open.id].levels[open.level - 1][open.pick], n = Number($("count").value);
+  if (!Number.isInteger(n) || n < 1 || n > 999) { $("logmsg").textContent = "Enter a whole number from 1 to 999."; return; }
+  const before = rankOf(mid), b = state.bests[mid] || { one: 0, three: 0 }, k = open.sets === 3 ? "three" : "one", better = n > b[k];
+  open.n = n;
+  if (better) { state.bests[mid] = { ...b, [k]: n }; save(); }
+  const after = rankOf(mid);
+  showSheet(true);
+  $("logmsg").textContent = better ? "Saved as your new best." : `Your best is still ${unit(mid, b[k])}${k === "three" ? " in all 3 sets" : ""}.`;
+  if (after > before) {
+    const c = DATA.tiers[Math.floor((after - 1) / 3)].color;
+    $("rankup").style.setProperty("--t", c);
+    $("rankup").innerHTML = `<div>${svg("huge", badge(after, 1))}<p>Rank up</p><h1 id="rankName">${rankName(after)}</h1><h2>${DATA.moves[mid].name}</h2><p>${open.sets === 3 ? "3 x " + n + (DATA.moves[mid].target === "hold" ? " sec" : " reps") : unit(mid, n) + " in one set"}</p><button id="onward" class="big">Keep going</button></div>`;
+    $("rankup").showModal();
+  }
+}
+function showTab(tab, stay) {
   for (const s of ["tree", "moves", "gear"]) $(s).hidden = s !== tab;
   document.querySelectorAll("nav button").forEach(b => b.dataset.tab === tab ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"));
   ({ tree: drawTree, moves: drawMoves, gear: drawGear })[tab]();
-  scrollTo(0, 0);
+  if (!stay) scrollTo(0, 0);
 }
 document.addEventListener("click", ev => {
   const b = ev.target.closest("button"); if (!b) { if (ev.target === $("sheet")) $("sheet").close(); return; }
@@ -397,10 +472,18 @@ document.addEventListener("click", ev => {
   else if (b.dataset.open) { const [id, l, j] = b.dataset.open.split(":"); open = { id, level: +l, pick: +(j || 0) }; showSheet(); }
   else if (b.dataset.pick) { open.pick = +b.dataset.pick; showSheet(); }
   else if (b.dataset.gear) { const g = b.dataset.gear; state.gear[g] = !state.gear[g]; b.setAttribute("aria-checked", state.gear[g]); save(); }
+  else if (b.dataset.sets) { open.n = +$("count").value || open.n; open.sets = +b.dataset.sets; showSheet(true); }
+  else if (b.dataset.add) { const c = $("count"), hold = DATA.moves[DATA.branches[open.id].levels[open.level - 1][open.pick]].target === "hold"; c.value = open.n = Math.min(999, Math.max(1, (+c.value || 0) + b.dataset.add * (hold ? 5 : 1))); }
+  else if (b.id === "logit") logResult();
+  else if (b.id === "onward") $("rankup").close();
+  else if (b.id === "wipe") {
+    if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = "Tap again to clear it"; return; }
+    delete state.bests[DATA.branches[open.id].levels[open.level - 1][open.pick]]; save(); showSheet();
+  }
   else if (b.id === "close") $("sheet").close();
   else if (b.id === "up" || b.id === "down") { open.level += b.id === "up" ? 1 : -1; open.pick = 0; showSheet(); }
 });
-$("sheet").addEventListener("close", () => cancelAnimationFrame(raf));
+$("sheet").addEventListener("close", () => { cancelAnimationFrame(raf); showTab(document.querySelector("nav [aria-current]").dataset.tab, true); });
 
 const state = load();
 state.opens++;
