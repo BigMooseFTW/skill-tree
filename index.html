@@ -276,8 +276,6 @@ const DATA = {
     maxes:     { name: "Max out", how: "Finish all 3 days of a max week", one: "max week", many: "max weeks", tiers: [1, 3, 6, 12, 24], move: "push-archer" },
     paced:     { name: "Under control", how: "Do sets with the pacer", one: "set", many: "sets", tiers: [10, 50, 150, 400, 1000], move: "push-slow" },
     quick:     { name: "Explosive", how: "Do explosive sets", one: "set", many: "sets", tiers: [4, 25, 75, 200, 500], move: "push-clap" },
-    fighter:   { name: "Fight night", how: "Log Muay Thai classes", one: "class", many: "classes", tiers: [1, 10, 30, 75, 150], move: "pistol" },
-    both:      { name: "Double duty", how: "Lift and do Muay Thai in the same week", one: "week", many: "weeks", tiers: [1, 4, 12, 26, 52], move: "lunge-jump" },
     // Monthly: start over on the 1st. need is what one month takes; tiers count the months you've won
     "m-work":  { name: "Busy month", how: "10 workouts in one calendar month", monthly: true, need: 10, unit: "workouts", one: "month", many: "months", tiers: [1, 3, 6, 12, 24], move: "jump-squat" },
     "m-best":  { name: "Record month", how: "Beat 5 of your own bests in workouts in one month", monthly: true, need: 5, unit: "bests beaten", one: "month", many: "months", tiers: [1, 3, 6, 12, 24], move: "pull-high" },
@@ -295,9 +293,7 @@ const DATA = {
     "rare":        { name: "Top 5%", how: "Reach a Top 5% rank on any move", move: "human-flag" }
   },
   // Badges from before they had ranks: which ranked badge and how many tiers they turn into
-  oldBadges: { "first-day": ["workouts", 1], "ten-days": ["workouts", 2], "thirty-days": ["workouts", 3], month: ["month", 1], "full-body": ["full-body", 1], silver: ["high", 2], gold: ["high", 3], "all-round": ["all-round", 1], goal: ["goal", 1], fighter: ["fighter", 1], both: ["both", 1] },
-  // Muay Thai: within this many hours, these tracks do one set less
-  fight: { hours: 24, tracks: ["legs", "core"] },
+  oldBadges: { "first-day": ["workouts", 1], "ten-days": ["workouts", 2], "thirty-days": ["workouts", 3], month: ["month", 1], "full-body": ["full-body", 1], silver: ["high", 2], gold: ["high", 3], "all-round": ["all-round", 1], goal: ["goal", 1] },
   // Levels: sessions at target needed to open the next one. A session is "tough" when your
   // best set is under this share of the target; that many in a row brings up a step-back offer.
   // The training plan below comes from research/training-rules.js, which lists sources and guesses.
@@ -1154,7 +1150,7 @@ const obj = x => x && typeof x === "object" && !Array.isArray(x) ? x : {};
 function fresh() { return { v: VERSION, since: new Date().toISOString(), opens: 0, gear: {}, branches: {}, bests: {}, rest: 60, hurt: {}, day: null, sessions: [], weights: [], load: {}, fights: [], backup: "", badges: {}, medals: {}, goal: null, goals: [], short: false, fast: {}, skipMax: "", skipEasy: "", seenMax: "" }; }
 const goodWeight = n => typeof n === "number" && n >= 50 && n <= 700;
 const tidyGoal = g => { g = obj(g); return DATA.moves[g.id] && [1, 3, 5].includes(g.sets) && Number.isInteger(g.n) && g.n > 0 && g.n < 1000 && !isNaN(Date.parse(g.start)) && !isNaN(Date.parse(g.end)) ? { id: g.id, sets: g.sets, n: g.n, from: Number.isInteger(g.from) && g.from >= 0 ? g.from : 0, start: g.start, end: g.end, done: isNaN(Date.parse(g.done)) ? "" : g.done } : null; };
-const flags = x => ({ ...(Number.isInteger(x.aim) && x.aim > 0 ? { aim: x.aim } : {}), ...(x.lite === true ? { lite: true } : {}), ...(x.vary === true ? { vary: true } : {}), ...(x.goal === true ? { goal: true } : {}), ...(DATA.pace[x.pace] ? { pace: x.pace } : {}), ...(x.test === true ? { test: true } : {}), ...(x.band === true ? { band: true } : {}), ...(x.climb === true ? { climb: true } : {}), ...(DATA.max.tempo[x.tempo] ? { tempo: x.tempo } : {}), ...(x.warmed === true ? { warmed: true } : {}), ...(Array.isArray(x.warm) && x.warm.length ? { warm: x.warm.filter(w => DATA.moves[obj(w).id] && Number.isInteger(w.n) && w.n > 0 && w.n < 1000).slice(0, 9).map(w => ({ id: w.id, n: w.n })) } : {}), ...(x.drop === true ? { drop: true } : {}), ...(Number.isInteger(x.next) && x.next > 0 && x.next < 1000 ? { next: x.next } : {}), ...(DATA.moves[x.with] && Array.isArray(x.plus) ? { with: x.with, plus: Array.from(x.plus, n => Number.isInteger(n) && n > 0 && n < 1000 ? n : 0).slice(0, 9) } : {}), ...(x.easy === true ? { easy: true } : {}), ...(x.paced === true ? { paced: true } : {}), ...(x.quick === true ? { quick: true } : {}), ...(Number.isInteger(x.rest) && x.rest >= 15 && x.rest <= 300 ? { rest: x.rest } : {}) });
+const flags = x => ({ ...(Number.isInteger(x.aim) && x.aim > 0 ? { aim: x.aim } : {}), ...(x.vary === true ? { vary: true } : {}), ...(x.goal === true ? { goal: true } : {}), ...(DATA.pace[x.pace] ? { pace: x.pace } : {}), ...(x.test === true ? { test: true } : {}), ...(x.band === true ? { band: true } : {}), ...(x.climb === true ? { climb: true } : {}), ...(DATA.max.tempo[x.tempo] ? { tempo: x.tempo } : {}), ...(x.warmed === true ? { warmed: true } : {}), ...(Array.isArray(x.warm) && x.warm.length ? { warm: x.warm.filter(w => DATA.moves[obj(w).id] && Number.isInteger(w.n) && w.n > 0 && w.n < 1000).slice(0, 9).map(w => ({ id: w.id, n: w.n })) } : {}), ...(x.drop === true ? { drop: true } : {}), ...(Number.isInteger(x.next) && x.next > 0 && x.next < 1000 ? { next: x.next } : {}), ...(DATA.moves[x.with] && Array.isArray(x.plus) ? { with: x.with, plus: Array.from(x.plus, n => Number.isInteger(n) && n > 0 && n < 1000 ? n : 0).slice(0, 9) } : {}), ...(x.easy === true ? { easy: true } : {}), ...(x.paced === true ? { paced: true } : {}), ...(x.quick === true ? { quick: true } : {}), ...(Number.isInteger(x.rest) && x.rest >= 15 && x.rest <= 300 ? { rest: x.rest } : {}) });
 // one move inside a workout, or null if it makes no sense
 function tidyItem(x) {
   x = obj(x); if (!DATA.branches[x.track] || !DATA.moves[x.for] || x.id !== null && !DATA.moves[x.id]) return null;
@@ -1180,6 +1176,7 @@ function tidy(s) { // fill in anything missing, so new moves or gear never break
   out.hurt = {}; for (const id in obj(s.hurt)) if (DATA.moves[id] && typeof s.hurt[id] === "string") out.hurt[id] = s.hurt[id];
   out.sessions = (Array.isArray(s.sessions) ? s.sessions : []).filter(x => when(obj(x).start) && when(x.end)).map(x => ({ start: x.start, end: x.end, ...(goodWeight(x.lb) ? { lb: x.lb } : {}), ...dayFlags(x), items: tidyItems(x.items) }));
   out.weights = (Array.isArray(s.weights) ? s.weights : []).filter(x => when(obj(x).on) && goodWeight(x.lb)).map(x => ({ on: x.on, lb: x.lb }));
+  // fights: an older version logged Muay Thai here. Kept in the save, not used
   out.fights = (Array.isArray(s.fights) ? s.fights : []).filter(when).sort((a, b) => Date.parse(a) - Date.parse(b));
   out.load = {}; for (const id in obj(s.load)) if (DATA.load[id] && Number.isInteger(s.load[id]) && s.load[id] >= 1 && s.load[id] <= 150) out.load[id] = s.load[id];
   out.fast = {}; for (const id in obj(s.fast)) if (DATA.moves[id] && num(s.fast[id])) out.fast[id] = s.fast[id];
@@ -1189,7 +1186,7 @@ function tidy(s) { // fill in anything missing, so new moves or gear never break
   for (const id in DATA.oldBadges) if (when(obj(s.badges)[id])) { const [to, n] = DATA.oldBadges[id], m = out.medals[to] = out.medals[to] || []; while (m.length < n) m.push(s.badges[id]); }
   for (const k of ["skipMax", "skipEasy", "seenMax"]) out[k] = when(s[k]) ? s[k] : "";
   out.backup = when(s.backup) ? s.backup : "";
-  const d = obj(s.day), items = tidyItems(d.items);
+  const d = obj(s.day), items = tidyItems((Array.isArray(d.items) ? d.items : []).map(x => obj(x).lite === true && x.left < 3 ? { ...x, left: x.left + 1 } : x));
   out.day = when(d.start) && items.length ? { start: d.start, last: Number(d.last) || Date.parse(d.start), at: Number.isInteger(d.at) && d.at >= 0 && d.at <= items.length ? d.at : 0, rest: Number(d.rest) || 0, was: {}, ...dayFlags(d), items } : null;
   if (out.day) {
     for (const id in obj(d.was)) if (DATA.moves[id]) out.day.was[id] = tidyBest(d.was[id]);
@@ -1430,9 +1427,7 @@ const COUNTS = {
   goal: () => state.goals.filter(g => g.done).length + (state.goal && state.goal.done ? 1 : 0),
   maxes: () => { let n = 0, seen = new Set(); for (const s of state.sessions) if (s.max) { if (s.max === 1 || seen.has(s.max)) seen = new Set(); seen.add(s.max); if (seen.size === 3) { n++; seen = new Set(); } } return n; },
   paced: () => setsWhere(x => x.paced),
-  quick: () => setsWhere(x => x.pace === "fast"),
-  fighter: () => state.fights.length,
-  both: () => { const w = perWeek(); return new Set(state.fights.map(weekOf).filter(k => w[k])).size; }
+  quick: () => setsWhere(x => x.pace === "fast")
 };
 const countFor = id => DATA.medals[id].monthly ? Object.values(MONTHLY[id]()).filter(n => n >= DATA.medals[id].need).length : COUNTS[id]();
 const tierNow = id => (state.medals[id] || []).length;
@@ -1466,7 +1461,7 @@ const switcher = () => `<div class="pair" style="margin:0 0 16px"><button data-h
 function drawHistory() {
   const S = state.sessions, ids = Object.keys(DATA.badges), n = ids.filter(id => state.badges[id]).length, wk = perWeek()[weekOf(Date.now())] || 0;
   $("workout").innerHTML = switcher() + `<h1>History</h1><p>${S.length ? `${S.length} ${S.length === 1 ? "workout" : "workouts"} so far, ${wk} this week.` : "Finish a workout and it shows up here."}</p>` +
-    S.map((x, i) => [x, i]).reverse().slice(0, shown).map(([x, i]) => `<details class="past"><summary><b>${shortDay(x.start)}</b><span class="soft">${x.items.reduce((n, it) => n + it.sets.length, 0)} sets, about ${mins(x)} min${x.items.some(it => it.lite) ? ", lighter after Muay Thai" : ""}${x.max ? `, max day ${x.max}` : x.easy ? ", easy week" : ""}</span></summary>${summary(x)}${loadOf(x) ? `<p>About ${lbs(loadOf(x))} moved in push-ups, pull-ups and dips. <span class="soft">That's an estimate.</span></p>` : ""}<button class="text" data-drop="${i}">Delete this workout</button></details>`).join("") +
+    S.map((x, i) => [x, i]).reverse().slice(0, shown).map(([x, i]) => `<details class="past"><summary><b>${shortDay(x.start)}</b><span class="soft">${x.items.reduce((n, it) => n + it.sets.length, 0)} sets, about ${mins(x)} min${x.max ? `, max day ${x.max}` : x.easy ? ", easy week" : ""}</span></summary>${summary(x)}${loadOf(x) ? `<p>About ${lbs(loadOf(x))} moved in push-ups, pull-ups and dips. <span class="soft">That's an estimate.</span></p>` : ""}<button class="text" data-drop="${i}">Delete this workout</button></details>`).join("") +
     (S.length > shown ? `<button class="big quiet" data-hist="more">Show older workouts</button>` : "") +
     `<h2 class="track">Ranked badges</h2><p class="soft">Bronze, Silver, Gold, Platinum, Diamond. A rank you've earned is yours to keep.</p><ul class="medalist">${Object.keys(DATA.medals).filter(id => !DATA.medals[id].monthly).map(medalRow).join("")}</ul><h2 class="track">Monthly badges</h2><p class="soft">These start over on the 1st. Every month you win counts toward the rank.</p><ul class="medalist">${Object.keys(DATA.medals).filter(id => DATA.medals[id].monthly).map(medalRow).join("")}</ul><h2 class="track">Milestones</h2><p class="soft">${n} of ${ids.length} earned</p><ul class="medals">${ids.map(id => { const b = DATA.badges[id], on = state.badges[id]; return `<li class="${on ? "" : "todo"}">${medal(id, !!on)}<b>${b.name.replace(/-/g, "\u2011")}</b><span class="soft">${on ? shortDay(on) : b.how}</span></li>`; }).join("")}</ul>`;
 }
@@ -1485,10 +1480,9 @@ function readable() {
     levels: Object.entries(DATA.branches).map(([id, b]) => ({ track: b.name, level: state.branches[id].level, of: b.levels.length, moves: state.branches[id].level ? b.levels[state.branches[id].level - 1].map(nm) : [], sessionsAtTarget: hitsOf(id) })),
     ranks: Object.entries(state.bests).filter(([id]) => rankOf(id)).map(([id, b]) => ({ move: nm(id), muscle: DATA.muscles[DATA.moves[id].muscle].name, rank: rankName(rankOf(id)), bestSet: bestSet(id), bestInAll3Sets: b.three || null, unit: U(id) })),
     explosiveBests: Object.entries(state.fast).map(([id, n]) => ({ move: nm(id), reps: n })),
-    workouts: state.sessions.map(x => ({ start: on(x.start), end: on(x.end), bodyWeightLb: x.lb || null, estimatedLoadLb: Math.round(loadOf(x)) || null, ...(x.max ? { maxDay: x.max } : {}), ...(x.easy ? { easyWeek: true } : {}), moves: x.items.map(it => ({ track: DATA.branches[it.track].name, level: it.level, move: nm(it.id || it.for), ...(it.id !== it.for ? { plannedMove: nm(it.for) } : {}), sets: it.sets, plannedSets: it.left, unit: U(it.id || it.for), ...(it.sets.length ? {} : { skipped: true }), ...(it.hurt ? { stoppedForPain: true } : {}), ...(it.lite ? { lighterAfterMuayThai: true } : {}), ...(it.vary ? { sideSkillForVariety: true } : {}), ...(it.goal ? { towardMonthlyGoal: true } : {}), ...(it.test ? { maxTest: true, ...(toFail(it.id) ? { toFailure: true } : {}) } : {}), ...(it.tempo ? { tempoMax: it.tempo === "slowest" ? "slowest single rep, in seconds" : "most reps at 10 seconds up" } : {}), ...(it.warm ? { warmUp: it.warm.map(w => ({ move: nm(w.id), amount: w.n, unit: U(w.id) })) } : {}), ...(it.drop ? { switchedToEasier: true } : {}), ...((it.plus || []).some(Boolean) ? { easierFinish: { move: nm(it.with), perSet: it.plus } } : {}), ...(it.easy ? { light: true } : {}), ...(it.band ? { extraSetsWithBand: true } : {}), ...(it.pace ? { pace: DATA.pace[it.pace].name.toLowerCase() } : {}), ...(it.paced ? { usedPacer: true } : {}), ...(it.quick ? { rushed: true } : {}) })) })),
+    workouts: state.sessions.map(x => ({ start: on(x.start), end: on(x.end), bodyWeightLb: x.lb || null, estimatedLoadLb: Math.round(loadOf(x)) || null, ...(x.max ? { maxDay: x.max } : {}), ...(x.easy ? { easyWeek: true } : {}), moves: x.items.map(it => ({ track: DATA.branches[it.track].name, level: it.level, move: nm(it.id || it.for), ...(it.id !== it.for ? { plannedMove: nm(it.for) } : {}), sets: it.sets, plannedSets: it.left, unit: U(it.id || it.for), ...(it.sets.length ? {} : { skipped: true }), ...(it.hurt ? { stoppedForPain: true } : {}), ...(it.vary ? { sideSkillForVariety: true } : {}), ...(it.goal ? { towardMonthlyGoal: true } : {}), ...(it.test ? { maxTest: true, ...(toFail(it.id) ? { toFailure: true } : {}) } : {}), ...(it.tempo ? { tempoMax: it.tempo === "slowest" ? "slowest single rep, in seconds" : "most reps at 10 seconds up" } : {}), ...(it.warm ? { warmUp: it.warm.map(w => ({ move: nm(w.id), amount: w.n, unit: U(w.id) })) } : {}), ...(it.drop ? { switchedToEasier: true } : {}), ...((it.plus || []).some(Boolean) ? { easierFinish: { move: nm(it.with), perSet: it.plus } } : {}), ...(it.easy ? { light: true } : {}), ...(it.band ? { extraSetsWithBand: true } : {}), ...(it.pace ? { pace: DATA.pace[it.pace].name.toLowerCase() } : {}), ...(it.paced ? { usedPacer: true } : {}), ...(it.quick ? { rushed: true } : {}) })) })),
     weighIns: state.weights.map(x => ({ date: on(x.on), lb: x.lb })),
     monthlyGoals: [...state.goals, ...(state.goal ? [state.goal] : [])].map(g => ({ move: nm(g.id), target: goalText(g), from: on(g.start), to: on(g.end), reached: g.done ? on(g.done) : null, bestSoFar: goalBest(g) })),
-    muayThai: state.fights.map(on),
     badges: [...Object.keys(state.medals).filter(tierNow).map(id => ({ name: DATA.medals[id].name, rank: DATA.tiers[tierNow(id) - 1].name, count: countFor(id), earned: on(state.medals[id][tierNow(id) - 1]) })), ...Object.entries(state.badges).map(([id, d]) => ({ name: DATA.badges[id].name, earned: on(d) }))]
   };
 }
@@ -1677,16 +1671,12 @@ function bestsFromToday(id) {
   if (b.one || b.three) state.bests[id] = b; else delete state.bests[id];
 }
 
-/* ===== BODY: weight, estimated load, Muay Thai ===== */
+/* ===== BODY: weight, estimated load ===== */
 const weight = () => state.weights.length ? state.weights[state.weights.length - 1].lb : 0;
 const share = id => state.load[id] || DATA.load[id];
 const lbs = n => `${Math.round(n).toLocaleString()} lb`;
 const loadOf = s => s.lb ? s.items.reduce((sum, x) => sum + (DATA.load[x.id] && x.tempo !== "slowest" ? x.sets.reduce((a, b) => a + b, 0) * share(x.id) / 100 * s.lb : 0), 0) : 0;
 const hoursSince = iso => (Date.now() - Date.parse(iso)) / 36e5;
-const lastFight = () => [...state.fights].reverse().find(f => hoursSince(f) >= 0 && hoursSince(f) < DATA.fight.hours);
-const lite = track => DATA.fight.tracks.includes(track) && !!lastFight();
-const ago = h => h < 1 ? "less than an hour ago" : `about ${Math.round(h)} ${Math.round(h) === 1 ? "hour" : "hours"} ago`;
-const fightNote = () => lastFight() ? `<div class="note"><p><strong>Legs and Core are 2 sets today, not 3.</strong> You did Muay Thai ${ago(hoursSince(lastFight()))}, and it already worked them hard.</p></div>` : "";
 const localTime = d => new Date(d - new Date(d).getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
 function loadRow(id) {
   return !DATA.load[id] ? "" : `<div class="rest-set"><span>Estimated load${weight() ? `: about <strong id="lbs">${lbs(weight() * share(id) / 100)}</strong> a rep` : ". Add your weight in Body to see it"}<span class="soft">A rough share of your body weight. Change it if it feels off.</span></span><button data-share="-1" aria-label="Lower share">&minus;</button><b id="share">${share(id)}%</b><button data-share="1" aria-label="Higher share">+</button></div>`;
@@ -1697,12 +1687,8 @@ function drawBody() {
   $("body").innerHTML = `<h1>Body</h1>${bodyMsg ? `<p role="status"><strong>${bodyMsg}</strong></p>` : ""}
     <div class="log"><h2>Weight</h2>${now ? `<p>${now.lb} lb on ${shortDay(now.on)}${diff ? `. ${diff < 0 ? "Down" : "Up"} ${Math.abs(diff)} lb since ${shortDay(first.on)}` : ""}.</p>` : ""}
       <div class="count"><button data-add="-1" aria-label="Less">&minus;</button><label><input id="lb" type="number" inputmode="decimal" step="0.1" min="50" max="700" value="${now ? now.lb : ""}" placeholder="0"><span class="soft">pounds</span></label><button data-add="1" aria-label="More">+</button></div>
-      <button class="big" data-body="weigh">Save today's weight</button><p id="lbmsg" role="status"></p></div>
-    <div class="log"><h2>Muay Thai</h2><p class="soft">Log it when you finish. If you lift within ${DATA.fight.hours} hours, Legs and Core drop one set.</p>
-      <label class="when"><span>Finished at</span><input id="when" type="datetime-local" value="${localTime(Date.now())}" max="${localTime(Date.now())}"></label>
-      <button class="big" data-body="fight">Log Muay Thai</button><p id="whenmsg" role="status"></p></div>` +
-    (w.length ? `<h2 class="track">Weigh-ins</h2><ul class="swaps">${w.map((x, i) => [x, i]).reverse().slice(0, 10).map(([x, i]) => `<li class="undo"><span><b>${x.lb} lb</b><span class="soft">${shortDay(x.on)}</span></span><button class="text" data-body="unweigh" data-i="${i}">Delete</button></li>`).join("")}</ul>` : "") +
-    (state.fights.length ? `<h2 class="track">Muay Thai sessions</h2><ul class="swaps">${state.fights.map((x, i) => [x, i]).reverse().slice(0, 10).map(([x, i]) => `<li class="undo"><span><b>${shortDay(x)}</b><span class="soft">${new Date(x).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}</span></span><button class="text" data-body="unfight" data-i="${i}">Delete</button></li>`).join("")}</ul>` : "");
+      <button class="big" data-body="weigh">Save today's weight</button><p id="lbmsg" role="status"></p></div>` +
+    (w.length ? `<h2 class="track">Weigh-ins</h2><ul class="swaps">${w.map((x, i) => [x, i]).reverse().slice(0, 10).map(([x, i]) => `<li class="undo"><span><b>${x.lb} lb</b><span class="soft">${shortDay(x.on)}</span></span><button class="text" data-body="unweigh" data-i="${i}">Delete</button></li>`).join("")}</ul>` : "");
 }
 function bodyAct(act, b) {
   if (act === "weigh") {
@@ -1710,17 +1696,11 @@ function bodyAct(act, b) {
     if (!goodWeight(lb)) { $("lbmsg").textContent = "Enter a weight from 50 to 700 pounds."; return; }
     state.weights = state.weights.filter(x => dayKey(x.on) !== dayKey()); state.weights.push({ on: new Date().toISOString(), lb }); bodyMsg = `Saved ${lb} lb.`;
   }
-  if (act === "fight") {
-    const t = new Date($("when").value).getTime();
-    if (isNaN(t) || t > Date.now() + 6e4) { $("whenmsg").textContent = "Pick a time that isn't in the future."; return; }
-    state.fights.push(new Date(Math.min(t, Date.now())).toISOString()); state.fights.sort((x, y) => Date.parse(x) - Date.parse(y)); replan();
-    bodyMsg = lastFight() ? "Muay Thai logged. Legs and Core drop one set if you lift today." : "Muay Thai logged.";
-  }
-  if (act === "unweigh" || act === "unfight") {
+  if (act === "unweigh") {
     if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = "Tap again"; return; }
-    state[act === "unweigh" ? "weights" : "fights"].splice(+b.dataset.i, 1); if (act === "unfight") replan(); bodyMsg = "Deleted.";
+    state.weights.splice(+b.dataset.i, 1); bodyMsg = "Deleted.";
   }
-  save(); drawBody(); bodyMsg = ""; if (act === "weigh" || act === "fight") scrollTo(0, 0);
+  save(); drawBody(); bodyMsg = ""; if (act === "weigh") scrollTo(0, 0);
 }
 
 /* ===== LEVELS =====
@@ -1782,7 +1762,7 @@ function progress(s) { // one line per track about the workout just saved
     if (isTop(id)) return isHit(id, real) ? [`<strong>${b.name}: target hit.</strong> You're at the top level, so keep building.`] : [];
     if (g.open) return [`<strong>${b.name}: ${next} is open.</strong> ${g.held ? "You're staying here because your goal needs it." : `Next, build: ${b.levels[st.level - 1].map((m, i) => `${DATA.moves[m].name} 3 x ${buildTo(m)}, ${Math.min(DATA.rules.sessions, g.exits[i])} of ${DATA.rules.sessions}${g.paced[i] ? "" : ", one of them with the pacer"}`).join("; ")}. You'll move up after ${DATA.rules.sessions} sessions at that, or after ${g.cap} training weeks on this level.`}`];
     if (isHit(id, real)) return [`<strong>${b.name}: target hit.</strong> ${g.hits} of ${DATA.rules.sessions} sessions to open ${next}.`];
-    return [`${b.name}: ${did.some(x => x.lite && x.sets.length < 3) ? "one set less after Muay Thai, so it's logged but doesn't count toward the next move" : did.some(x => x.id !== x.for) ? "a stand-in was used, so it's logged but doesn't count toward the next move" : "not at target yet"}. Still ${g.hits} of ${DATA.rules.sessions}.`];
+    return [`${b.name}: ${did.some(x => x.id !== x.for) ? "a stand-in was used, so it's logged but doesn't count toward the next move" : "not at target yet"}. Still ${g.hits} of ${DATA.rules.sessions}.`];
   });
 }
 function levelScreen(up, reached) {
@@ -1837,7 +1817,7 @@ function planGoal() {
   if (fast) return [fastItem(track, id, { goal: true })];
   const big = id === g.id && g.sets === 5, week = Math.floor((Date.now() - Date.parse(g.start)) / 6048e5), best = bestSet(id);
   const sharePct = big ? DATA.goal.bigSets[Math.min(week, DATA.goal.bigSets.length - 1)] : slot.share;
-  let left = (big ? 5 : slot.sets) - (lite(track) ? 1 : 0);
+  let left = big ? 5 : slot.sets;
   // no more than so many sets a week on one area
   const done = state.sessions.filter(s => weekOf(s.start) === weekOf(Date.now())).flatMap(s => s.items).filter(x => x.track === track).reduce((n, x) => n + x.sets.length, 0), normal = level ? DATA.branches[track].levels[level - 1].length * 3 : 0;
   left = Math.min(left, DATA.goal.weeklySets - done - normal); if (left < 1) return [];
@@ -1892,7 +1872,7 @@ function planTrack(id) {
   if (easing(id)) return ms.map(m => easyItem(id, m, DATA.easy.sets, (today(m) === m ? aimNow(id, m) : aim(today(m) || m)) * DATA.easy.share));
   return ms.map((m, i) => {
     const boost = focus === m, finished = ms.length > 1 && !isTop(id) && st.exits[i] >= DATA.rules.sessions && st.paced[i], side = i === 0 && !boost && altMove(id) || (i === swap || finished) && !boost && sideSkill(id, m), base = DATA.targets[DATA.moves[m].target].sets;
-    const left = (boost && !(state.short && shortSkip()) ? Math.max(base + 2, g.id === m ? g.sets : 0) : base) - (lite(id) ? 1 : 0), sets = { sets: [], left, ...(lite(id) ? { lite: true } : {}) };
+    const left = (boost && !(state.short && shortSkip()) ? Math.max(base + 2, g.id === m ? g.sets : 0) : base), sets = { sets: [], left };
     if (side) return { track: id, level: n, for: side, id: side, ...sets, vary: true, aim: aim(side) };
     const to = today(m); return { track: id, level: n, for: m, id: to, ...sets, ...(to ? { aim: to === m ? aimNow(id, m) : aim(to) } : {}) };
   });
@@ -1904,7 +1884,7 @@ const hasPace = id => !isHold(DATA.moves[id]) && !jump(id);
 const ownCount = id => words(DATA.ownCount).includes(id);
 const canFast = id => !!DATA.fast[id] && fits(id) && Object.entries(DATA.fast[id]).every(([m, n]) => bestSet(m) >= n);
 const trackOf = id => DATA.muscles[DATA.moves[id].muscle].track;
-const recentFast = id => state.sessions.some(s => hoursSince(s.end) < DATA.explosive.gapHours && s.items.some(x => x.pace === "fast" && x.sets.length && DATA.moves[x.id].muscle === DATA.moves[id].muscle)) || !!lastFight() && ["quads", "hams", "calves"].includes(DATA.moves[id].muscle);
+const recentFast = id => state.sessions.some(s => hoursSince(s.end) < DATA.explosive.gapHours && s.items.some(x => x.pace === "fast" && x.sets.length && DATA.moves[x.id].muscle === DATA.moves[id].muscle));
 const fastItem = (track, id, more = {}) => ({ track, level: state.branches[track].level || 1, for: id, id, sets: [], left: DATA.explosive.sets, aim: DATA.explosive.reps, rest: DATA.explosive.rest, pace: "fast", ...more });
 const dayType = () => DATA.days[state.sessions.length % DATA.days.length];
 const countOf = x => x.tempo ? DATA.max.tempo[x.tempo].count : x.pace && DATA.pace[x.pace].count;
@@ -1944,7 +1924,7 @@ function easyFrom() { // when the count to the next easy week last started over
 const easyDue = () => { const from = easyFrom(); return DATA.easy.after - (from ? 1 : 0) - trainWeeksAfter(from); }; // training weeks to go; the easy week itself is week 1 of the next count
 function weekKind() { // what kind of day it is: { max: 1 to 3 }, { easy: true } or {}
   const now = weekOf(Date.now()), S = state.sessions, last = S[S.length - 1], left = maxLeft();
-  if (left.length) { const n = lastFight() ? left.find(n => n === 1) : left[0]; return n ? { max: n } : { wait: true }; } // legs and calves aren't tested right after Muay Thai
+  if (left.length) return { max: left[0] };
   const skipped = state.skipEasy && weekOf(state.skipEasy) === now;
   if (!skipped && S.some(s => s.easy && weekOf(s.start) === now)) return { easy: true };
   if (last && Date.now() - Date.parse(last.end) >= DATA.easy.offDays * 864e5) return {};
@@ -1992,7 +1972,6 @@ const kindNow = () => state.day ? dayFlags(state.day) : weekKind();
 function weekCard() { // what kind of day today is, or what's coming
   const k = weekKind(), left = maxLeft();
   if (k.max) return `<div class="note"><p><strong>Max week, day ${4 - left.length} of 3: ${DATA.max.days[k.max - 1].name}.</strong> Each test has its own warm-up steps, then you go for a max. Everything else is light. The results steer next month.</p><button class="text" data-week="skipMax">Skip max week</button></div>`;
-  if (k.wait) return `<div class="note"><p><strong>Your next max day can wait.</strong> It tests ${left.includes(2) ? "legs" : "calves"}, and Muay Thai already worked them. This is a normal workout. The max day comes up once ${DATA.fight.hours} hours have passed.</p></div>`;
   if (k.easy) return `<div class="note"><p><strong>Easy week, planned.</strong> 2 lighter sets of everything, so you come back fresh. This happens about every ${DATA.easy.after} training weeks, and your ranks stay.</p><button class="text" data-week="skipEasy">Skip it and train as normal</button></div>`;
   const busy = perWeek()[weekOf(Date.now())] > 1 ? 1 : 0, last = maxRound().pop(), n = DATA.max.after - trainWeeksAfter(later(last && last.end, state.skipMax)) - busy, e = easyDue() - busy;
   return `<p class="soft">${n > 0 ? `Max week comes after ${n} more training ${n === 1 ? "week" : "weeks"}.` : "Max week starts next week."}${e < 2 ? ` An easy week follows ${e > 0 ? "soon after" : "right after"}. You can skip it.` : ""}</p>`;
@@ -2107,7 +2086,7 @@ function drawWorkout() {
     if (!st.level) return `<h2 class="track">${b.name}</h2><p class="soft">No level yet, so it's left out of your workout.</p><button class="big quiet" data-test="${id}">Find my ${b.name} level</button>`;
     return `<h2 class="track">${b.name} <span class="soft">level ${st.level}, ${stageText(id)}</span></h2>${tooTough(id) ? `<div class="note"><p><strong>${b.name} has been tough ${DATA.rules.toughInARow} sessions running.</strong> Want to step back to ${nameOf(b.levels[st.level - 2])} for a while? Your ranks stay.</p><div class="pair"><button data-stay="${id}">Stay here</button><button class="go" data-back="${id}" data-level="${st.level - 1}" data-sure="1">Go to level ${st.level - 1}</button></div></div>` : ""}${stallNote(id)}<ul class="rows" style="margin-top:6px">` + (day.filter(x => x.track === id && !x.goal && !x.test && x.pace !== "fast").map(planRow).join("") || `<li class="soft">${day.some(x => x.track === id && x.test) ? "Today's max test takes" : day.some(x => x.track === id && x.pace === "fast") ? "Explosive work takes" : "Goal work takes"} its place today.</li>`) + `</ul>${stage(id).open && !isTop(id) ? `<button class="big quiet" data-up="${id}">Move up to ${nameOf(b.levels[st.level])} now</button>` : ""}<button class="text" data-test="${id}">Retake the ${b.name} placement test</button>`;
   });
-  $("workout").innerHTML = switcher() + `<h1>Full-body workout</h1>${saved ? `<div class="note" role="status">${saved}</div>` : ""}${ready ? maxResults() : ""}${kind.max || kind.easy ? `<p>About ${planMins(day)} minutes.</p>` : `<p><strong>${dayType().name}.</strong> ${dayType().say} Stop a rep or so short of failure; max week is for that. About ${planMins(day)} minutes.</p>`}${ready ? weekCard() : ""}${backupDue() ? `<div class="note"><p><strong>Time for a backup.</strong> ${state.backup ? `Your last one was ${shortDay(state.backup)}.` : "You haven't made one yet."}</p><button class="big quiet" data-gotobackup="1">Go to backup</button></div>` : ""}${ready && !kind.max && !kind.easy ? fightNote() : ""}${ready ? `<button class="big" data-live="start">Start workout</button>` : ""}${restRow()}${ready ? goalCard() + (state.goal && !state.goal.done && !goalOver() ? `<button class="gear" role="switch" data-short="1" aria-checked="${state.short}"><span>Keep workouts short<span class="soft">Goal work every other session, in place of that area's normal move</span></span><i></i></button>` : "") : ""}${day.some(x => x.test) ? `<h2 class="track">Max tests</h2><ul class="rows" style="margin-top:6px">${day.filter(x => x.test).map(planRow).join("")}</ul>` : ""}${day.some(x => x.pace === "fast" && !x.goal) ? `<h2 class="track">Speed work</h2><ul class="rows" style="margin-top:6px">${day.filter(x => x.pace === "fast" && !x.goal).map(planRow).join("")}</ul>` : ""}${day.some(x => x.goal) ? `<h2 class="track">Goal work</h2><ul class="rows" style="margin-top:6px">${day.filter(x => x.goal).map(planRow).join("")}</ul>` : ""}` + rows.join("") +
+  $("workout").innerHTML = switcher() + `<h1>Full-body workout</h1>${saved ? `<div class="note" role="status">${saved}</div>` : ""}${ready ? maxResults() : ""}${kind.max || kind.easy ? `<p>About ${planMins(day)} minutes.</p>` : `<p><strong>${dayType().name}.</strong> ${dayType().say} Stop a rep or so short of failure; max week is for that. About ${planMins(day)} minutes.</p>`}${ready ? weekCard() : ""}${backupDue() ? `<div class="note"><p><strong>Time for a backup.</strong> ${state.backup ? `Your last one was ${shortDay(state.backup)}.` : "You haven't made one yet."}</p><button class="big quiet" data-gotobackup="1">Go to backup</button></div>` : ""}${ready ? `<button class="big" data-live="start">Start workout</button>` : ""}${restRow()}${ready ? goalCard() + (state.goal && !state.goal.done && !goalOver() ? `<button class="gear" role="switch" data-short="1" aria-checked="${state.short}"><span>Keep workouts short<span class="soft">Goal work every other session, in place of that area's normal move</span></span><i></i></button>` : "") : ""}${day.some(x => x.test) ? `<h2 class="track">Max tests</h2><ul class="rows" style="margin-top:6px">${day.filter(x => x.test).map(planRow).join("")}</ul>` : ""}${day.some(x => x.pace === "fast" && !x.goal) ? `<h2 class="track">Speed work</h2><ul class="rows" style="margin-top:6px">${day.filter(x => x.pace === "fast" && !x.goal).map(planRow).join("")}</ul>` : ""}${day.some(x => x.goal) ? `<h2 class="track">Goal work</h2><ul class="rows" style="margin-top:6px">${day.filter(x => x.goal).map(planRow).join("")}</ul>` : ""}` + rows.join("") +
     (past ? `<h2 class="track">Last workout</h2><p class="soft">${shortDay(past.start)}, about ${mins(past)} min</p>${summary(past)}${loadOf(past) ? `<p>About <strong>${lbs(loadOf(past))}</strong> moved in push-ups, pull-ups and dips. <span class="soft">That's an estimate.</span></p>` : ""}` : "");
 }
 const mainFor = it => { const ms = DATA.branches[it.track].levels[it.level - 1], used = state.day.items.map(x => x.for); return ms.find(m => !used.includes(m)) || ms[0]; };
@@ -2139,7 +2118,6 @@ function drawLive() {
       ${it.next && !miss ? `<p><strong>Aim for ${it.next} this set.</strong> <button class="text" style="display:inline" data-live="asplanned">Stick with ${it.aim}</button></p>` : ""}
       <button class="figure" data-open="${id}" aria-label="How to do it"><svg class="stage" viewBox="${view(id)}" aria-hidden="true"></svg></button>
       ${it.vary ? `<button class="big quiet" data-live="main">Do ${nameOf([mainFor(it)])} instead</button>` : ""}
-      ${it.lite && it.left < 3 && !it.goal && !it.vary ? `<div class="note"><p><strong>One set less.</strong> You did Muay Thai in the last ${DATA.fight.hours} hours. 2 sets won't count toward your next level.</p><button class="big quiet" data-live="third">Do the third set anyway</button></div>` : ""}
       ${canMiss(it) && finisher(id) && more && !D.rest ? `<button class="big quiet" data-live="easeoff">Can't do this set? Switch to ${DATA.moves[finisher(id)].name}</button>` : ""}
       ${!it.band && !it.test && !it.easy && it.pace !== "fast" && bandKind(id) && !D.items.some(x => x.band && x.id === id) ? `<button class="big quiet" data-live="band">Add ${DATA.band.sets} band sets after this</button>` : ""}
       <button class="big quiet" data-open="${id}">How to do it</button>`) + `${stop}${restRow()}` +
@@ -2225,7 +2203,7 @@ function live(act, b) {
   if (act === "hurt") pain(it.id, true);
   if (act === "unhurt") pain(it.id, false);
   if (act === "swap") { D.items.splice(D.at + 1, 0, { ...it, id: gentler(it.id, D.items.map(x => x.id)), sets: [], left: Math.max(1, it.left - it.sets.length) }); D.at++; cur = null; }
-  if (act === "main" && !it.sets.length) { const m = mainFor(it), to = today(m); D.items[D.at] = { track: it.track, level: it.level, for: m, id: to, sets: [], left: it.left, ...(it.lite ? { lite: true } : {}), ...(to ? { aim: to === m ? aimNow(it.track, m) : aim(to) } : {}) }; D.items[D.at] = addPace(D.items[D.at]); cur = null; }
+  if (act === "main" && !it.sets.length) { const m = mainFor(it), to = today(m); D.items[D.at] = { track: it.track, level: it.level, for: m, id: to, sets: [], left: it.left, ...(to ? { aim: to === m ? aimNow(it.track, m) : aim(to) } : {}) }; D.items[D.at] = addPace(D.items[D.at]); cur = null; }
   if (act === "band") D.items.splice(D.at + 1, 0, steady({ track: it.track, level: it.level, for: it.id, id: it.id, sets: [], left: DATA.band.sets, band: true, aim: aim(it.id) }));
   if (act === "warmdone") { const w = warming(it); if (w) { it.warm = [...(it.warm || []), { id: w.id, n: w.n }]; if (!warming(it)) it.warmed = true; D.rest = Date.now() + w.rest * 1000; } }
   if (act === "warmskip") it.warmed = true;
@@ -2234,7 +2212,6 @@ function live(act, b) {
   if (act === "keepon") endMiss(null);
   if (act === "easeoff") easeOff();
   if (act === "asplanned") { delete it.next; cur = null; }
-  if (act === "third") { it.left++; cur = null; }
   if (act === "less") D.rest -= 15e3;
   if (act === "more") D.rest += 15e3;
   if (act === "go") { D.rest = 0; ready = Date.now(); }
