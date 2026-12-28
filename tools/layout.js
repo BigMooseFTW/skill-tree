@@ -14,7 +14,7 @@ function solve({ nodes, before, base }) { // nodes: [{ id, from, d }], before: [
   const cost = at => {
     const P = at.map(pos), E = par.map((p, i) => [p < 0 ? hub : P[p], P[i], p, i]); let k = Math.max(...at.map(a => a[0])) * 3;
     for (const [a, c] of order) if (at[a][0] >= at[c][0]) k += 200 + 20 * (at[a][0] - at[c][0]);
-    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (nodes[i].d + 1 < nodes[j].d && at[i][0] > at[j][0]) k += 1.5 * (nodes[j].d - nodes[i].d);
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (nodes[i].d < nodes[j].d && at[i][0] > at[j][0]) k += 3 * (nodes[j].d - nodes[i].d) * (at[i][0] - at[j][0] > 1 ? 2 : .5);
     E.forEach(([a, b, p, i], x) => {
       const dr = at[i][0] - (p < 0 ? -1 : at[p][0]);
       k += dr === 1 ? 0 : dr === 0 ? 3 : dr > 1 ? (dr - 1) ** 2 * 4 : 25 - dr * 12;
@@ -40,6 +40,9 @@ function solve({ nodes, before, base }) { // nodes: [{ id, from, d }], before: [
     }
   }
   const used = [...new Set(best.map(a => a[0]))].sort((a, b) => a - b); best = best.map(([r, c]) => [used.indexOf(r) + base, c]);
+  for (let i = 0, bad; i < 99 && (bad = order.find(([a, c]) => best[a][0] >= best[c][0]) || par.map((p, k) => [p, k]).find(([p, k]) => p >= 0 && best[p][0] > best[k][0])); i++) { // still out of order: give the later move a row of its own just below
+    const [a, c] = bad, r = best[a][0]; best = best.map(([y, x], k) => k === c ? [r + 1, x] : [y > r ? y + 1 : y, x]);
+  }
   return [Object.fromEntries(nodes.map((m, i) => [m.id, best[i]])), bestK];
 }
 const { Worker, isMainThread, parentPort, workerData } = require("worker_threads");
@@ -47,11 +50,11 @@ if (!isMainThread) parentPort.postMessage(solve(workerData)); // one region per 
 else (async () => {
   const b = await chromium.launch(), p = await b.newPage(); await p.goto("file://" + FILE);
   const webs = await p.evaluate(only => {
-    const S = Object.keys(DATA.about.sore), G = ["trx", "bar", "step", "wall", "floor"], out = only.map(k => ({ k, nodes: WEB[k].ids.filter(m => !DATA.moves[m].gentle).map(id => ({ id, from: WHERE[id].from, d: diffOf[id] })), before: {} }));
-    for (const o of out) o.base = Math.min(...o.nodes.map(x => LAYOUT[x.id] ? LAYOUT[x.id][0] : 9));
+    const S = Object.keys(DATA.about.sore), G = ["trx", "bar", "step", "wall", "floor"], out = only.map(k => ({ k, nodes: WEB[k].ids.filter(m => !DATA.moves[m].gentle || LAYOUT[m] && LAYOUT[m][0] >= Math.min(...WEB[k].ids.filter(x => !DATA.moves[x].gentle && LAYOUT[x]).map(x => LAYOUT[x][0]))).map(id => ({ id, from: WHERE[id].from, d: diffOf[id] })), before: {} }));
+    for (const o of out) o.base = Math.min(...o.nodes.filter(x => !DATA.moves[x.id].gentle).map(x => LAYOUT[x.id] ? LAYOUT[x.id][0] : 9));
     for (const level of ["", "new", "some"]) for (let i = 0; i < 16; i++) for (let j = 0; j < 32; j++) {
-      state.about = { asked: true, level, sore: S.filter((_, k) => i >> k & 1), lacks: G.filter((_, k) => j >> k & 1) }; setPaths();
-      for (const o of out) { const main = o.nodes.map(x => x.id).filter(m => WHERE[m].level); for (const a of main) for (const c of main) if (WHERE[a].level < WHERE[c].level) o.before[a + " " + c] = 1; }
+      state.about = { asked: true, level, sore: S.filter((_, k) => i >> k & 1), lacks: G.filter((_, k) => j >> k & 1) }; for (const g of G) state.gear[g] = !state.about.lacks.includes(g); for (const g of ["dips", "anchor", "pole"]) state.gear[g] = j % 2 === 0; setPaths(); const paths = climbs();
+      for (const o of out) { const has = new Set(o.nodes.map(x => x.id)), main = paths[o.k].filter(m => has.has(m)); main.forEach((a, i) => main.slice(i + 1).forEach(c => o.before[a + " " + c] = 1)); }
     }
     return out.map(o => ({ ...o, before: Object.keys(o.before).map(x => x.split(" ")) }));
   }, process.argv.slice(2)); await b.close();
