@@ -2,7 +2,7 @@
 
 A personal calisthenics tracker in one file, `index.html`. No frameworks, build step, accounts or backend.
 
-**Built so far (steps 1 and 2):** a skill tree of 79 moves grouped by main muscle, with animated how-tos, a Bronze to Diamond rank ladder for every move, gear swaps, the placement test, and a preview of the full-body workout.
+**Built so far (steps 1 and 2):** a skill tree of 221 moves grouped by main muscle, with animated how-tos, a Bronze to Diamond rank ladder for every move, gear swaps, the placement test, and a preview of the full-body workout.
 **Next:** set logging and the rest timer.
 
 - Edit moves, targets, rank ladders and gear in the `DATA` object at the top of the script. The drawings are in `FIGURES`, keyed by the same move ids.
@@ -10,4 +10,6 @@ A personal calisthenics tracker in one file, `index.html`. No frameworks, build 
 - Complex side skills stay locked until every entry in their `needs` is met. Entries can come from any muscle.
 - Ranks and levels are separate. A rank comes from your best result on one move: a single set, or the same number in all 3 sets. A level opens after hitting the target in 2 separate sessions.
 - Data is saved in the browser's localStorage under `skilltree.save`, with a version number. It stays on that device, in that browser.
+- To add a move: give it an entry in `DATA.moves` and a drawing in `FIGURES`, then run `node tools/layout.js` to tidy the tree.
+- `research/moves-library.js` is the researched source for the side skills, with where each number came from.
 - Checks: `node tests/check.js` (needs Playwright).

@@ -144,8 +144,6 @@ nav [aria-current]{color:#17130a;background:var(--go)}
              needs   side skills only: what unlocks it. Each entry is a move and
                      the best single set required there (reps or seconds), and
                      all of them must be met. They can be from any muscle.
-             spot    side skills only, optional: [row, column] to place it by
-                     hand, both counted from 0. Handy when lines cross.
              gear    ids of the gear it needs. "floor" means room to lie down
                      or do push-ups; standing moves don't need it.
              swap    what to do instead when gear is missing, best first.
@@ -170,21 +168,39 @@ const DATA = {
     heavy: { one:   [1, 2, 3,           5, 7, 8,    10, 12, 14,  16, 18, 20,    23, 26, 30],
              three: [null, null, null,  3, 4, 5,    6, 7, 8,     9, 10, 11,     12, 14, 16] },
     skill: { one:   [1, 3, 5,           8, 10, 15,  20, 25, 30,  40, 50, 60,    75, 90, 120],
-             three: [null, null, null,  5, 8, 10,   13, 16, 20,  25, 30, 35,    45, 55, 70] }
+             three: [null, null, null,  5, 8, 10,   13, 16, 20,  25, 30, 35,    45, 55, 70] },
+    // from the research library: easy high-rep moves, hangs, and very hard holds and reps
+    volume: { one: [5, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 120, 150, 180, 200],
+      three: [null, null, null, 12, 16, 20, 25, 30, 35, 40, 45, 50, 60, 70, 80] },
+    grip: { one: [5, 10, 20, 30, 45, 60, 70, 80, 90, 105, 120, 135, 150, 165, 180],
+      three: [null, null, null, 20, 25, 30, 40, 50, 60, 70, 75, 80, 90, 100, 110] },
+    lever: { one: [1, 2, 3, 4, 5, 7, 8, 10, 12, 14, 16, 18, 20, 25, 30],
+      three: [null, null, null, 2, 3, 5, 6, 7, 8, 10, 11, 12, 14, 17, 20] },
+    feat: { one: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 17, 20],
+      three: [null, null, null, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 14] }
   },
   gear: {
     trx:   { name: "TRX straps",  on: true },
     bar:   { name: "Pull-up bar", on: true },
     wall:  { name: "Wall",        on: true },
-    floor: { name: "Floor space", on: true }
+    floor: { name: "Floor space", on: true },
+    step: { name: "Sturdy step or box", on: true },
+    openbar: { name: "Bar with open space above", on: true },
+    dips: { name: "Dip bars", on: false },
+    anchor: { name: "Something solid to hook under", on: false },
+    pole: { name: "Upright pole", on: false }
   },
   targets: {
     reps:   { sets: 3, reps: 10 },
     hold:   { sets: 3, secs: 30 },
     heavy:  { sets: 3, reps: 5 },     // pull-ups, chin-ups, lowering, hard skills
-    skill:  { sets: 3, secs: 10 }     // hard holds, like a handstand
+    skill:  { sets: 3, secs: 10 },    // hard holds, like a handstand
+    volume: { sets: 3, reps: 20 },    // easy moves done for high reps
+    grip:   { sets: 3, secs: 30 },    // hangs
+    lever:  { sets: 3, secs: 5 },     // the hardest holds
+    feat:   { sets: 3, reps: 3 }      // the hardest reps
   },
-  placing: { reps: 8, hold: 30, heavy: 5, skill: 10 },
+  placing: { reps: 8, hold: 30, heavy: 5, skill: 10, volume: 20, grip: 30, lever: 5, feat: 3 },
   muscles: {
     chest:     { name: "Chest",               color: "#ff9d5c" },
     shoulders: { name: "Shoulders",           color: "#ffd24a" },
@@ -195,7 +211,7 @@ const DATA = {
     core:      { name: "Core",                color: "#f4f1e4" },
     quads:     { name: "Quads",               color: "#7be08a" },
     hams:      { name: "Hamstrings & Glutes", color: "#59d6c0" },
-    calves:    { name: "Calves",              color: "#a9b8ff" }
+    calves:    { name: "Calves & Shins",              color: "#a9b8ff" }
   },
   branches: {
     push: { name: "Push", start: 3, levels: [["push-wall"], ["push-raised"], ["push-floor"], ["push-feetup"], ["push-trx"]] },
@@ -205,91 +221,246 @@ const DATA = {
     arms: { name: "Arms & Calves", start: null, levels: [["curl-tall", "calf-two"], ["triceps", "calf-slow"], ["curl-lean", "calf-one"], ["dead-hang", "calf-one-slow"], ["chin-up", "towel-hang"]] }
   },
   moves: {
-    "push-wall":   { name: "Wall push-up", muscle: "chest", also: ["triceps", "shoulders"], target: "reps", gear: ["wall"], swap: ["push-raised"], cues: ["Hands at chest height, feet a step back.", "Keep one straight line from head to heels.", "Bring your chest to the wall, then press away."] },
+    // ---- Chest ----
+    "push-wall": { name: "Wall push-up", muscle: "chest", also: ["triceps", "shoulders"], target: "reps", gear: ["wall"], swap: ["push-raised"], cues: ["Hands at chest height, feet a step back.", "Keep one straight line from head to heels.", "Bring your chest to the wall, then press away."] },
     "push-raised": { name: "Hands-raised push-up", muscle: "chest", also: ["triceps", "shoulders"], target: "reps", gear: ["floor"], swap: ["push-wall"], cues: ["Use something heavy that can't slide.", "Squeeze your glutes so your hips don't sag.", "Lower your chest to the edge."] },
-    "push-floor":  { name: "Floor push-up", muscle: "chest", also: ["triceps", "shoulders", "core"], target: "reps", gear: ["floor"], swap: ["push-wall"], cues: ["Hands just wider than your shoulders.", "Elbows point back at an angle, not straight out.", "Chest close to the floor, then lock out."] },
+    "push-floor": { name: "Floor push-up", muscle: "chest", also: ["triceps", "shoulders", "core"], target: "reps", gear: ["floor"], swap: ["push-wall"], cues: ["Hands just wider than your shoulders.", "Elbows point back at an angle, not straight out.", "Chest close to the floor, then lock out."] },
     "push-feetup": { name: "Feet-up push-up", muscle: "chest", also: ["shoulders", "triceps"], target: "reps", gear: ["floor"], swap: ["push-wall"], cues: ["Put your feet on something that can't slide.", "Brace so your lower back stays flat.", "Lower under control; don't dive."] },
-    "push-trx":    { name: "TRX push-up", muscle: "chest", also: ["triceps", "shoulders", "core"], target: "reps", gear: ["trx", "floor"], swap: ["push-feetup"], cues: ["Check the anchor before you load it.", "Hold the handles still before each rep.", "Step your feet back to make it harder."] },
+    "push-trx": { name: "TRX push-up", muscle: "chest", also: ["triceps", "shoulders", "core"], target: "reps", gear: ["trx", "floor"], swap: ["push-feetup"], cues: ["Check the anchor before you load it.", "Hold the handles still before each rep.", "Step your feet back to make it harder."] },
+    "one-arm-push": { name: "One-arm push-up", muscle: "chest", also: ["triceps", "core"], from: "one-arm-raised", target: "feat", side: true, gear: ["floor"], needs: { "push-archer": 8, "push-floor": 30, "side-plank": 45 }, cues: ["Set your feet wide.", "Keep your hips level as you lower.", "Start with your hand on something raised."] },
+    "bar-dip": { name: "Straight-bar dip", muscle: "chest", also: ["triceps", "shoulders"], from: "push-trx", target: "heavy", gear: ["openbar"], swap: ["push-narrow", "push-wall"], needs: { "push-floor": 20 }, cues: ["Needs a fixed bar with space above it, not a doorway bar.", "Lean forward over the bar.", "Press until your arms are straight."] },
+    "push-knee": { name: "Knee push-up", muscle: "chest", also: ["triceps", "shoulders"], from: "push-wall", target: "reps", gear: ["floor"], swap: ["push-wall"], cues: ["Knees down, one straight line from head to knees.", "Hands just wider than your shoulders.", "Lower your chest, then press away."] },
+    "push-wide": { name: "Wide push-up", muscle: "chest", also: ["shoulders", "triceps"], from: "push-floor", target: "reps", gear: ["floor"], swap: ["push-wall"], cues: ["Hands about a hand-width wider than usual.", "Don't let your elbows drift up toward your ears.", "Stop short if your shoulders pinch."] },
+    "push-slow": { name: "Slow push-up", muscle: "chest", also: ["triceps", "shoulders"], from: "push-floor", target: "reps", gear: ["floor"], swap: ["push-wall"], cues: ["Take 3 seconds down.", "Pause for 1 second near the floor.", "Press up smoothly."] },
+    "push-stagger": { name: "Staggered push-up", muscle: "chest", also: ["triceps", "shoulders", "core"], from: "push-floor", target: "reps", side: true, gear: ["floor"], swap: ["push-wall"], cues: ["One hand forward, one hand back by your ribs.", "Keep your hips square to the floor.", "Swap hands for the other side."] },
+    "push-clap": { name: "Clap push-up", muscle: "chest", also: ["triceps", "shoulders"], from: "push-slow", target: "heavy", gear: ["floor"], swap: ["push-wall"], needs: { "push-floor": 20 }, cues: ["Lower under control, then push the floor away fast.", "Land with soft elbows.", "Skip the clap until your hands clearly leave the floor."] },
+    "push-archer": { name: "Archer push-up", muscle: "chest", also: ["triceps", "shoulders", "core"], from: "push-wide", target: "heavy", side: true, gear: ["floor"], swap: ["push-wall"], cues: ["Set your hands very wide.", "Bend one arm and keep the other straight.", "Shift your chest over the bending arm."] },
+    "push-typewriter": { name: "Typewriter push-up", muscle: "chest", also: ["triceps", "shoulders", "core"], from: "push-archer", target: "feat", gear: ["floor"], swap: ["push-wall"], needs: { "push-archer": 8 }, cues: ["Lower to one side as in an archer push-up.", "Stay low and slide across to the other side.", "One full trip across is one rep."] },
+    "one-arm-raised": { name: "Hands-raised one-arm push-up", muscle: "chest", also: ["triceps", "core"], from: "push-archer", target: "heavy", side: true, gear: ["step"], swap: ["push-archer"], needs: { "push-archer": 5, "side-plank": 30 }, cues: ["Put one hand on something heavy that can't slide.", "Feet wide, free hand behind your back.", "Use a lower surface as you get stronger."] },
+    "trx-press": { name: "TRX chest press", muscle: "chest", also: ["triceps", "shoulders", "core"], from: "push-wall", target: "reps", gear: ["trx"], swap: ["push-wall"], cues: ["Face away from the anchor and lean forward.", "Lower your chest between the handles.", "Step your feet back to make it harder."] },
+    "trx-fly": { name: "TRX chest fly", muscle: "chest", also: ["shoulders", "core"], from: "trx-press", target: "reps", gear: ["trx"], swap: ["push-wall"], cues: ["Face away from the anchor with a slight bend in your elbows.", "Open your arms wide and stop at shoulder height.", "Squeeze your chest to close them."] },
+    "trx-one-press": { name: "One-arm TRX chest press", muscle: "chest", also: ["triceps", "core"], from: "trx-press", target: "heavy", side: true, gear: ["trx"], swap: ["push-wall"], cues: ["Stand more upright than usual to start.", "Keep your hips and shoulders square.", "Press without twisting."] },
+    "push-trxfeet": { name: "Push-up, feet in TRX", muscle: "chest", also: ["shoulders", "triceps", "core"], from: "push-feetup", target: "reps", gear: ["trx", "floor"], swap: ["push-feetup", "push-wall"], cues: ["Toes in the straps, hands under your shoulders.", "Brace before you lift your knees.", "Keep your hips level as you press."] },
+    "trx-atomic": { name: "TRX push-up and tuck", muscle: "chest", also: ["core", "shoulders", "triceps"], from: "push-trxfeet", target: "reps", gear: ["trx", "floor"], swap: ["push-feetup", "push-wall"], needs: { "push-trxfeet": 8, "trx-tuck": 10 }, cues: ["Do one push-up with your feet in the straps.", "Then pull your knees to your chest.", "Both parts together make one rep."] },
 
-    "row-tall":    { name: "TRX row, standing tall", muscle: "back", also: ["biceps"], target: "reps", gear: ["trx"], swap: ["scap-pull", "prone-pull"], cues: ["Lean back slightly with straight arms.", "Pull your elbows past your ribs.", "Keep your body in one straight line."] },
-    "row-lean":    { name: "TRX row, leaning back", muscle: "back", also: ["biceps"], target: "reps", gear: ["trx"], swap: ["scap-pull", "prone-pull"], cues: ["Walk your feet forward to lean further.", "Start each pull with your shoulder blades.", "Don't let your hips drop."] },
-    "row-low":     { name: "TRX row, near horizontal", muscle: "back", also: ["biceps", "core"], target: "reps", gear: ["trx", "floor"], swap: ["scap-pull", "prone-pull"], cues: ["Set up almost flat, heels on the floor.", "Keep your hips up the whole time.", "Pull the handles to your lower chest."] },
-    "pull-lower":  { name: "Slow pull-up lowering", muscle: "back", also: ["biceps", "forearms"], target: "heavy", gear: ["bar"], swap: ["row-low", "prone-pull"], cues: ["Step up so your chin starts over the bar.", "Take about 5 seconds to lower.", "Step back up for each rep; don't pull."] },
-    "pull-up":     { name: "Pull-up", muscle: "back", also: ["biceps", "forearms"], target: "heavy", gear: ["bar"], swap: ["row-low", "prone-pull"], cues: ["Palms face away from you.", "Pull your elbows down to your sides.", "Chin over the bar, then lower all the way."] },
-
-    "wall-sit":    { name: "Wall sit", muscle: "quads", also: ["hams"], target: "hold", gear: ["wall"], swap: ["squat-body"], cues: ["Back flat against the wall.", "Thighs level, knees over your ankles.", "Keep breathing."] },
-    "squat-trx":   { name: "TRX squat", muscle: "quads", also: ["hams"], target: "reps", gear: ["trx"], swap: ["squat-body"], cues: ["Hold the straps lightly for balance.", "Sit back and down, heels planted.", "Drive up through your whole foot."] },
-    "split-squat": { name: "Split squat", muscle: "quads", also: ["hams"], target: "reps", side: true, gear: [], cues: ["Take a long step and keep it.", "Lower your back knee straight down.", "Push up through your front heel."] },
-    "split-trx":   { name: "TRX rear-foot-up split squat", muscle: "quads", also: ["hams"], target: "reps", side: true, gear: ["trx"], swap: ["split-squat"], cues: ["Rest the top of your back foot in the strap.", "Keep your weight on the front leg.", "Stay near a wall in case you wobble."] },
-    "one-leg":     { name: "TRX-assisted one-leg squat", muscle: "quads", also: ["hams", "core"], target: "reps", side: true, gear: ["trx"], swap: ["split-squat"], cues: ["Hold one leg out in front.", "Use the straps only as much as you need.", "Go only as low as you can control."] },
-
-    "dead-bug":    { name: "Dead bug", muscle: "core", target: "reps", side: true, gear: ["floor"], cues: ["Press your lower back into the floor.", "Reach the opposite arm and leg away.", "Move slowly and breathe out as you reach."] },
-    "plank":       { name: "Plank", muscle: "core", also: ["shoulders"], target: "hold", gear: ["floor"], cues: ["Elbows under your shoulders.", "Squeeze your glutes and brace.", "Don't let your hips sag or pike."] },
-    "side-plank":  { name: "Side plank", muscle: "core", also: ["shoulders"], target: "hold", side: true, gear: ["floor"], cues: ["Elbow under your shoulder.", "Stack your feet and lift your hips.", "Keep your chest open."] },
-    "knee-raise":  { name: "Hanging knee raise", muscle: "core", also: ["forearms"], target: "reps", gear: ["bar"], swap: ["dead-bug"], cues: ["Start from a still hang.", "Curl your knees up toward your chest.", "Lower slowly so you don't swing."] },
-    "leg-raise":   { name: "Hanging leg raise", muscle: "core", also: ["forearms"], target: "reps", gear: ["bar"], swap: ["leg-lift"], cues: ["Keep your legs as straight as you can.", "Lift to hip height or higher.", "Lower slowly so you don't swing."] },
-
-    "curl-tall":   { name: "TRX curl, standing tall", muscle: "biceps", also: ["forearms"], target: "reps", gear: ["trx"], cues: ["Palms up, elbows at shoulder height.", "Bend only at the elbows.", "Bring your hands toward your forehead."] },
-    "calf-two":    { name: "Two-leg calf raise", muscle: "calves", target: "reps", gear: [], cues: ["Press through the balls of your feet.", "Pause at the top.", "Lower all the way down."] },
-    "triceps":     { name: "TRX triceps extension", muscle: "triceps", also: ["core"], target: "reps", gear: ["trx"], swap: ["push-close"], cues: ["Face away from the anchor and lean in.", "Bend at the elbows, hands toward your forehead.", "Press out until your arms are straight."] },
-    "calf-slow":   { name: "Slow calf raise", muscle: "calves", target: "reps", gear: [], cues: ["Rise for 2 seconds.", "Pause for 1 second at the top.", "Lower for 3 seconds."] },
-    "curl-lean":   { name: "TRX curl, leaning back", muscle: "biceps", also: ["forearms"], target: "reps", gear: ["trx"], cues: ["Walk your feet forward to lean further.", "Keep your elbows high.", "Lower slowly to straight arms."] },
-    "calf-one":    { name: "One-leg calf raise", muscle: "calves", target: "reps", side: true, gear: ["wall"], swap: ["calf-two"], cues: ["Fingertips on the wall for balance.", "Keep your standing knee nearly straight.", "Rise as high as you can."] },
-    "dead-hang":   { name: "Longer dead hang", muscle: "forearms", also: ["back"], target: "hold", gear: ["bar"], cues: ["Wrap your thumbs around the bar.", "Keep your shoulders lightly engaged.", "Step down when your grip goes; don't drop."] },
-    "calf-one-slow": { name: "Slow one-leg calf raise", muscle: "calves", target: "reps", side: true, gear: ["wall"], swap: ["calf-slow"], cues: ["Fingertips on the wall for balance.", "Up for 2 seconds, pause, down for 3.", "Use a full range on every rep."] },
-    "chin-up":     { name: "Chin-up", muscle: "biceps", also: ["back", "forearms"], target: "heavy", gear: ["bar"], swap: ["curl-lean"], cues: ["Palms face you.", "Pull your chest toward the bar.", "Lower all the way to straight arms."] },
-    "towel-hang":  { name: "Towel hang", muscle: "forearms", also: ["back"], from: "dead-hang", target: "hold", gear: ["bar"], cues: ["Loop two strong towels over the bar.", "Test them with part of your weight first.", "Squeeze hard and keep breathing."] },
-
-    // side skills
-    "scap-pull":   { name: "Shoulder-blade pull-up", muscle: "back", also: ["forearms"], from: "row-tall", target: "reps", gear: ["bar"], cues: ["Hang with straight arms.", "Pull your shoulder blades down without bending your elbows.", "Lower back to a full hang."] },
-    "prone-pull":  { name: "Face-down floor pull", muscle: "back", also: ["shoulders"], from: "row-tall", target: "reps", gear: ["floor"], cues: ["Lie face down with your arms overhead.", "Lift your chest slightly and pull your elbows to your ribs.", "Squeeze your shoulder blades, then reach out again."] },
-    "squat-body":  { name: "Bodyweight squat", muscle: "quads", also: ["hams"], from: "wall-sit", target: "reps", gear: [], cues: ["Feet about shoulder width.", "Sit back and down, heels planted.", "Drive up through your whole foot."] },
-    "leg-lift":    { name: "Lying leg raise", muscle: "core", from: "dead-bug", target: "reps", gear: ["floor"], cues: ["Press your lower back into the floor.", "Lift your legs until they point up.", "Lower only as far as your back stays flat."] },
-    "push-close":  { name: "Close-hands wall push-up", muscle: "triceps", also: ["chest"], from: "push-wall", target: "reps", gear: ["wall"], cues: ["Hands close together at chest height.", "Keep your elbows near your ribs.", "Press until your arms are straight."] },
-    "push-narrow": { name: "Close-hands push-up", muscle: "triceps", also: ["chest", "shoulders"], from: "push-close", target: "reps", gear: ["floor"], cues: ["Hands under your chest, close together.", "Elbows brush your ribs.", "Lock out at the top."] },
-    "pike": { name: "Pike push-up", muscle: "shoulders", also: ["triceps"], from: "push-floor", target: "heavy", gear: ["floor"], cues: ["Hips high, body in an upside-down V.", "Lower the top of your head toward the floor.", "Press back up and away."] },
-    "wall-hs": { name: "Wall handstand hold", muscle: "shoulders", also: ["core", "triceps"], from: "pike", target: "skill", gear: ["wall", "floor"], needs: { "pike": 8, "plank": 45 }, cues: ["Learn to come down safely before you hold for time.", "Push the floor away and squeeze your glutes.", "Clear the space around you."] },
-    "hspu": { name: "Wall handstand push-up", muscle: "shoulders", also: ["triceps"], from: "wall-hs", target: "heavy", gear: ["wall", "floor"], needs: { "wall-hs": 30, "pike": 12, "push-narrow": 10 }, cues: ["Only once your wall handstand is solid.", "Put a folded mat under your head.", "Lower slowly, then press."] },
-    "free-hs": { name: "Free handstand", muscle: "shoulders", also: ["core", "forearms"], from: "wall-hs", target: "skill", gear: ["floor"], needs: { "wall-hs": 40, "hollow": 30 }, cues: ["Kick up gently; practice stepping out first.", "Balance with your fingertips.", "Look at the floor between your hands."] },
-    "one-arm-push": { name: "One-arm push-up", muscle: "chest", also: ["triceps", "core"], from: "push-floor", target: "heavy", side: true, gear: ["floor"], needs: { "push-feetup": 15, "push-narrow": 15, "side-plank": 45 }, cues: ["Set your feet wide.", "Keep your hips level as you lower.", "Start with your hand on something raised."] },
-    "lean-push": { name: "Leaning push-up", muscle: "shoulders", also: ["chest", "triceps"], from: "pike", spot: [1, 2], target: "heavy", gear: ["floor"], cues: ["Hands beside your ribs, fingers turned out.", "Lean your shoulders past your hands.", "Hold the lean the whole way."] },
-    "tuck-planche": { name: "Tuck planche", muscle: "shoulders", also: ["core", "chest"], from: "lean-push", target: "skill", gear: ["floor"], needs: { "lean-push": 8, "l-sit": 10, "hollow": 30 }, cues: ["Warm up your wrists first.", "Lean forward and round your upper back.", "Knees to chest, feet off the floor."] },
-    "bar-dip": { name: "Straight-bar dip", muscle: "chest", also: ["triceps", "shoulders"], from: "push-trx", target: "heavy", gear: ["bar"], needs: { "push-floor": 15, "tri-press": 8 }, cues: ["Needs a fixed bar with space above it, not a doorway bar.", "Lean forward over the bar.", "Press until your arms are straight."] },
+    // ---- Shoulders ----
+    "pike": { name: "Pike push-up", muscle: "shoulders", also: ["triceps"], from: "pike-raised", target: "heavy", gear: ["floor"], cues: ["Hips high, body in an upside-down V.", "Lower the top of your head toward the floor.", "Press back up and away."] },
+    "wall-hs": { name: "Wall handstand hold", muscle: "shoulders", also: ["core", "triceps"], from: "pike", target: "skill", gear: ["wall", "floor"], needs: { "push-floor": 20, pike: 8, plank: 60 }, cues: ["Learn to come down safely before you hold for time.", "Push the floor away and squeeze your glutes.", "Clear the space around you."] },
+    "hspu": { name: "Wall handstand push-up", muscle: "shoulders", also: ["triceps"], from: "hspu-lower", target: "feat", gear: ["wall", "floor"], needs: { "hspu-lower": 5, "wall-hs": 45, pike: 15 }, cues: ["Only once your wall handstand is solid.", "Put a folded mat under your head.", "Lower slowly, then press."] },
+    "free-hs": { name: "Free handstand", muscle: "shoulders", also: ["core", "forearms"], from: "wall-hs", target: "skill", gear: ["floor"], needs: { "wall-hs": 30, hollow: 30 }, cues: ["Kick up gently; practice stepping out first.", "Balance with your fingertips.", "Look at the floor between your hands."] },
+    "lean-push": { name: "Leaning push-up", muscle: "shoulders", also: ["chest", "triceps"], from: "lean-hold", target: "heavy", gear: ["floor"], needs: { "lean-hold": 20, "push-floor": 20 }, cues: ["Hands beside your ribs, fingers turned out.", "Lean your shoulders past your hands.", "Hold the lean the whole way."] },
+    "tuck-planche": { name: "Tuck planche", muscle: "shoulders", also: ["core", "chest"], from: "frog", target: "skill", gear: ["floor"], needs: { "push-floor": 20, "lean-hold": 30, frog: 20, hollow: 45 }, cues: ["Warm up your wrists first.", "Lean forward and round your upper back.", "Knees to chest, feet off the floor."] },
     "y-raise": { name: "TRX Y raise", muscle: "shoulders", also: ["back"], from: "row-tall", target: "reps", gear: ["trx"], cues: ["Keep your arms straight throughout.", "Open your arms up into a Y.", "Stand more upright to make it easier."] },
+    "wall-slide": { name: "Wall slide", muscle: "shoulders", also: ["back"], target: "reps", gear: ["wall"], cues: ["Back and forearms against the wall, elbows bent.", "Slide your arms up as high as you can.", "Keep your ribs down."] },
+    "scap-push": { name: "Shoulder-blade push-up", muscle: "shoulders", also: ["chest", "core"], from: "wall-slide", target: "reps", gear: ["floor"], swap: ["wall-slide"], cues: ["Start in a push-up position with straight arms.", "Let your chest sink between your shoulder blades.", "Push the floor away without bending your elbows."] },
+    "pike-raised": { name: "Hands-raised pike push-up", muscle: "shoulders", also: ["triceps"], from: "push-floor", target: "reps", gear: ["step"], swap: ["scap-push"], cues: ["Hands on something sturdy, hips high.", "Lower your head toward your hands.", "Press back up and away."] },
+    "trx-pike-push": { name: "TRX pike push-up", muscle: "shoulders", also: ["triceps", "core"], from: "pike", target: "heavy", gear: ["trx", "floor"], swap: ["pike", "wall-slide"], needs: { pike: 10, "trx-pike": 8 }, cues: ["Toes in the straps, hips lifted high.", "Lower your head toward the floor.", "Keep your hips up the whole time."] },
+    "pike-feetup": { name: "Feet-up pike push-up", muscle: "shoulders", also: ["triceps"], from: "pike", target: "heavy", gear: ["step", "floor"], swap: ["pike", "wall-slide"], cues: ["Feet on something sturdy, hips above your shoulders.", "Lower the top of your head toward the floor.", "Press straight up."] },
+    "wall-walk": { name: "Wall walk", muscle: "shoulders", also: ["core", "triceps"], from: "pike", target: "feat", gear: ["wall", "floor"], swap: ["pike", "wall-slide"], needs: { "push-floor": 15, pike: 8, plank: 45 }, cues: ["Start in a push-up position with your feet at the wall.", "Walk your feet up as your hands walk in.", "Walk back down; don't drop."] },
+    "hs-tap": { name: "Wall handstand shoulder tap", muscle: "shoulders", also: ["core", "forearms"], from: "wall-hs", target: "heavy", side: true, gear: ["wall", "floor"], swap: ["pike", "wall-slide"], needs: { "wall-hs": 45 }, cues: ["Start chest to the wall.", "Shift your weight, then lift one hand to your shoulder.", "Move slowly and keep your hips still."] },
+    "hspu-lower": { name: "Slow handstand lowering", muscle: "shoulders", also: ["triceps"], from: "pike-feetup", target: "feat", gear: ["wall", "floor"], swap: ["pike", "wall-slide"], needs: { pike: 10, "wall-hs": 30 }, cues: ["Put a folded mat under your head.", "From a wall handstand, take 5 seconds to lower.", "Come down off the wall and reset each rep."] },
+    "free-hspu": { name: "Free handstand push-up", muscle: "shoulders", also: ["triceps", "core"], from: "hspu", target: "feat", gear: ["floor"], swap: ["wall-slide"], needs: { "free-hs": 60, hspu: 10 }, cues: ["Own both the free handstand and the wall version first.", "Lean slightly forward as you lower.", "Clear the space around you."] },
+    "hs-walk": { name: "Handstand walk", muscle: "shoulders", also: ["core", "forearms"], from: "free-hs", target: "reps", gear: ["floor"], swap: ["wall-slide"], needs: { "free-hs": 20, "hs-tap": 10 }, cues: ["Lean a little, then step your hands to catch up.", "Take small steps. Each hand step is one rep.", "Practise stepping out before you walk far."] },
+    "one-arm-hs": { name: "One-arm handstand", muscle: "shoulders", also: ["core", "forearms"], from: "free-hs", target: "lever", side: true, gear: ["floor"], swap: ["wall-slide"], needs: { "free-hs": 60, "hs-tap": 20, "side-plank": 60 }, cues: ["Own a 60-second free handstand first.", "Spread your legs and shift over one hand.", "Peel the other hand off a finger at a time."] },
+    "lean-hold": { name: "Forward-lean plank", muscle: "shoulders", also: ["chest", "core"], from: "pike", target: "skill", gear: ["floor"], swap: ["wall-slide"], cues: ["Push-up position, fingers turned slightly out.", "Lean your shoulders past your hands.", "Keep your elbows locked."] },
+    "frog": { name: "Frog stand", muscle: "shoulders", also: ["core", "triceps", "forearms"], from: "lean-hold", target: "skill", gear: ["floor"], swap: ["wall-slide"], needs: { "lean-hold": 10, "push-floor": 10 }, cues: ["Squat with your hands on the floor.", "Rest your knees on the backs of your arms.", "Lean forward until your feet float."] },
+    "adv-planche": { name: "Open tuck planche", muscle: "shoulders", also: ["core", "chest"], from: "tuck-planche", target: "lever", gear: ["floor"], swap: ["wall-slide"], needs: { "tuck-planche": 30, "lean-push": 10 }, cues: ["Start from a solid tuck planche.", "Move your knees away from your chest until your back is flat.", "Lean forward to balance."] },
+    "straddle-planche": { name: "Straddle planche", muscle: "shoulders", also: ["core", "chest"], from: "adv-planche", target: "lever", gear: ["floor"], swap: ["wall-slide"], needs: { "adv-planche": 10, "planche-push": 5 }, cues: ["Straighten your legs out wide.", "Keep your hips level with your shoulders.", "Stop when your elbows start to bend."] },
+    "planche": { name: "Planche", muscle: "shoulders", also: ["core", "chest"], from: "straddle-planche", target: "lever", gear: ["floor"], swap: ["wall-slide"], needs: { "straddle-planche": 5, "planche-push": 8 }, cues: ["Bring your legs together slowly over many sessions.", "Lean far forward with locked elbows.", "Point your toes and squeeze your glutes."] },
+    "planche-push": { name: "Tuck planche push-up", muscle: "shoulders", also: ["chest", "triceps", "core"], from: "tuck-planche", target: "feat", gear: ["floor"], swap: ["wall-slide"], needs: { "tuck-planche": 15, "lean-push": 10 }, cues: ["Hold the tuck the whole time.", "Bend your elbows close to your sides.", "Press up without your feet touching."] },
+    "t-raise": { name: "TRX T raise", muscle: "shoulders", also: ["back"], from: "y-raise", target: "reps", gear: ["trx"], swap: ["scap-push"], cues: ["Face the anchor and lean back with straight arms.", "Open your arms out to the sides.", "Stand taller to make it easier."] },
+
+    // ---- Triceps ----
+    "triceps": { name: "TRX triceps extension", muscle: "triceps", also: ["core"], from: "tri-tall", target: "reps", gear: ["trx"], swap: ["push-close"], cues: ["Face away from the anchor and lean in.", "Bend at the elbows, hands toward your forehead.", "Press out until your arms are straight."] },
+    "push-close": { name: "Close-hands wall push-up", muscle: "triceps", also: ["chest"], from: "push-wall", target: "reps", gear: ["wall"], cues: ["Hands close together at chest height.", "Keep your elbows near your ribs.", "Press until your arms are straight."] },
+    "push-narrow": { name: "Close-hands push-up", muscle: "triceps", also: ["chest", "shoulders"], from: "push-close-raised", target: "reps", gear: ["floor"], cues: ["Hands under your chest, close together.", "Elbows brush your ribs.", "Lock out at the top."] },
+    "tri-press": { name: "Floor triceps press", muscle: "triceps", also: ["core"], from: "tri-knee", target: "heavy", gear: ["floor"], cues: ["Start in a forearm plank.", "Press your palms down until your arms are straight.", "Do it from your knees to make it easier."] },
+    "tri-tall": { name: "TRX triceps extension, standing tall", muscle: "triceps", also: ["core"], from: "push-close", target: "reps", gear: ["trx"], swap: ["push-close"], cues: ["Face away from the anchor and lean in only a little.", "Bend at the elbows, hands toward your forehead.", "Press until your arms are straight."] },
+    "push-close-raised": { name: "Close-hands raised push-up", muscle: "triceps", also: ["chest", "shoulders"], from: "push-close", target: "reps", gear: ["step"], swap: ["push-close"], cues: ["Hands close together on something that can't slide.", "Elbows brush your ribs.", "Lock out at the top."] },
+    "tri-low": { name: "TRX triceps extension, leaning far", muscle: "triceps", also: ["core", "shoulders"], from: "triceps", target: "heavy", gear: ["trx"], swap: ["push-close"], cues: ["Step your feet further back toward the anchor.", "Keep your upper arms still.", "Don't let your hips sag."] },
+    "tri-one": { name: "One-arm TRX triceps extension", muscle: "triceps", also: ["core"], from: "tri-low", target: "heavy", side: true, gear: ["trx"], swap: ["push-close"], needs: { "tri-low": 10, "side-plank": 30 }, cues: ["Stand tall to start; it's a big jump.", "Keep your elbow pointing forward.", "Don't twist."] },
+    "tri-knee": { name: "Floor triceps press from knees", muscle: "triceps", also: ["core"], from: "triceps", target: "reps", gear: ["floor"], swap: ["triceps"], cues: ["Start in a forearm plank on your knees.", "Press your palms down until your arms are straight.", "Lower both elbows together."] },
+    "tri-raised": { name: "Raised triceps extension", muscle: "triceps", also: ["core", "shoulders"], from: "triceps", target: "heavy", gear: ["step"], swap: ["triceps"], cues: ["Hands on a sturdy edge about waist height.", "Bend your elbows and dip your head below your hands.", "Press back until your arms are straight."] },
+    "dip-bench": { name: "Bench dip", muscle: "triceps", also: ["chest", "shoulders"], from: "push-close-raised", target: "reps", gear: ["step", "floor"], swap: ["push-close"], cues: ["Hands on a sturdy edge behind you.", "Lower only until your elbows reach a right angle.", "Skip this one if it bothers your shoulders."] },
+    "dip-support": { name: "Dip support hold", muscle: "triceps", also: ["shoulders", "chest"], from: "dip-bench", target: "skill", gear: ["dips"], swap: ["push-close"], cues: ["Arms locked, shoulders pushed down.", "Keep your body still.", "Step down when your shoulders creep up."] },
+    "dip-lower": { name: "Slow dip lowering", muscle: "triceps", also: ["chest", "shoulders"], from: "dip-support", target: "heavy", gear: ["dips"], swap: ["push-close"], cues: ["Start at the top with your arms locked.", "Take about 5 seconds to lower.", "Step back up for each rep."] },
+    "dip": { name: "Parallel-bar dip", muscle: "triceps", also: ["chest", "shoulders"], from: "dip-lower", target: "heavy", gear: ["dips"], swap: ["push-close"], needs: { "dip-support": 30, "dip-lower": 5 }, cues: ["Lower until your upper arms are about level.", "Keep your elbows close.", "Press until your arms are straight."] },
+
+    // ---- Back ----
+    "row-tall": { name: "TRX row, standing tall", muscle: "back", also: ["biceps"], target: "reps", gear: ["trx"], swap: ["scap-pull", "prone-pull"], cues: ["Lean back slightly with straight arms.", "Pull your elbows past your ribs.", "Keep your body in one straight line."] },
+    "row-lean": { name: "TRX row, leaning back", muscle: "back", also: ["biceps"], target: "reps", gear: ["trx"], swap: ["scap-pull", "prone-pull"], cues: ["Walk your feet forward to lean further.", "Start each pull with your shoulder blades.", "Don't let your hips drop."] },
+    "row-low": { name: "TRX row, near horizontal", muscle: "back", also: ["biceps", "core"], target: "reps", gear: ["trx", "floor"], swap: ["scap-pull", "prone-pull"], cues: ["Set up almost flat, heels on the floor.", "Keep your hips up the whole time.", "Pull the handles to your lower chest."] },
+    "pull-lower": { name: "Slow pull-up lowering", muscle: "back", also: ["biceps", "forearms"], target: "heavy", gear: ["bar"], swap: ["row-low", "prone-pull"], cues: ["Step up so your chin starts over the bar.", "Take about 5 seconds to lower.", "Step back up for each rep; don't pull."] },
+    "pull-up": { name: "Pull-up", muscle: "back", also: ["biceps", "forearms"], target: "heavy", gear: ["bar"], swap: ["row-low", "prone-pull"], cues: ["Palms face away from you.", "Pull your elbows down to your sides.", "Chin over the bar, then lower all the way."] },
+    "scap-pull": { name: "Shoulder-blade pull-up", muscle: "back", also: ["forearms"], from: "row-tall", target: "reps", gear: ["bar"], cues: ["Hang with straight arms.", "Pull your shoulder blades down without bending your elbows.", "Lower back to a full hang."] },
+    "prone-pull": { name: "Face-down floor pull", muscle: "back", also: ["shoulders"], from: "row-tall", target: "reps", gear: ["floor"], cues: ["Lie face down with your arms overhead.", "Lift your chest slightly and pull your elbows to your ribs.", "Squeeze your shoulder blades, then reach out again."] },
     "face-pull": { name: "TRX face pull", muscle: "back", also: ["shoulders"], from: "row-lean", target: "reps", gear: ["trx"], cues: ["Pull the handles toward your temples.", "Keep your elbows high and wide.", "Squeeze your upper back."] },
-    "one-arm-hang": { name: "One-arm hang", muscle: "forearms", also: ["back", "core"], from: "dead-hang", target: "skill", side: true, gear: ["bar"], needs: { "dead-hang": 45 }, cues: ["Get comfortable with two-arm hangs first.", "Keep your shoulder pulled down and active.", "Bring the other hand back before you let go."] },
     "top-hold": { name: "Chin-over-bar hold", muscle: "back", also: ["biceps", "forearms"], from: "pull-lower", target: "skill", gear: ["bar"], cues: ["Step up so your chin starts over the bar.", "Pull your elbows down and in.", "Lower slowly when you finish."] },
-    "towel-pull": { name: "Towel pull-up", muscle: "forearms", also: ["back", "biceps"], from: "towel-hang", target: "heavy", gear: ["bar"], needs: { "pull-up": 8, "towel-hang": 30 }, cues: ["Loop two strong towels over the bar and test them.", "Grip hard before you pull.", "Lower under control."] },
-    "l-pull": { name: "L-sit pull-up", muscle: "back", also: ["core", "biceps"], from: "pull-up", target: "heavy", gear: ["bar"], needs: { "pull-up": 8, "l-sit": 10, "leg-raise": 10, "bent-hang": 15 }, cues: ["Lift your legs level before you pull.", "Keep your knees as straight as you can.", "Don't swing."] },
-    "tuck-lever": { name: "Tuck front lever", muscle: "back", also: ["core"], from: "pull-up", target: "skill", gear: ["bar"], needs: { "pull-up": 5, "hollow": 30, "leg-raise": 8 }, cues: ["Tuck your knees tight to your chest.", "Lift your hips until your back is level.", "Push down on the bar with straight arms."] },
-    "front-lever": { name: "Front lever", muscle: "back", also: ["core"], from: "tuck-lever", target: "skill", gear: ["bar"], needs: { "tuck-lever": 15, "leg-raise": 12, "hollow": 45 }, cues: ["Own the tuck hold first.", "Stretch one leg at a time.", "Keep your body in one straight line."] },
-    "muscle-up": { name: "Muscle-up", muscle: "back", also: ["chest", "triceps"], from: "l-pull", target: "heavy", gear: ["bar"], needs: { "pull-up": 10, "bar-dip": 10, "top-hold": 10, "hollow": 30 }, cues: ["Needs a fixed bar with space above it, not a doorway bar.", "Build strong pull-ups and dips first.", "Pull high, then lean over and press."] },
-    "glute-bridge": { name: "Glute bridge", muscle: "hams", also: ["core"], from: "wall-sit", target: "reps", gear: ["floor"], cues: ["Feet flat, close to your hips.", "Drive through your heels and lift.", "Squeeze your glutes at the top."] },
-    "one-bridge": { name: "One-leg glute bridge", muscle: "hams", also: ["core"], from: "glute-bridge", target: "reps", side: true, gear: ["floor"], cues: ["Hold one leg out straight.", "Keep your hips level.", "Push through your heel."] },
-    "ham-curl": { name: "TRX hamstring curl", muscle: "hams", also: ["core"], from: "glute-bridge", target: "reps", gear: ["trx", "floor"], cues: ["Heels in the straps, hips off the floor.", "Pull your heels toward you.", "Don't let your hips drop."] },
-    "lunge": { name: "Reverse lunge", muscle: "quads", also: ["hams"], from: "squat-trx", target: "reps", side: true, gear: [], cues: ["Step back and lower straight down.", "Keep your front heel planted.", "Push back up to standing."] },
-    "jump-squat": { name: "Jump squat", muscle: "quads", also: ["hams", "calves"], from: "step-up", target: "reps", gear: [], needs: { "squat-body": 20, "calf-two": 20 }, cues: ["Dip, then jump straight up.", "Land softly and quietly.", "Stop when your landings get heavy."] },
-    "step-up": { name: "Step-up", muscle: "quads", also: ["hams"], from: "split-squat", spot: [3, 1], target: "reps", side: true, gear: ["floor"], cues: ["Use a step that can't slide or tip.", "Put your whole foot on it.", "Stand tall, then step down slowly."] },
-    "one-wall-sit": { name: "One-leg wall sit", muscle: "quads", also: ["hams"], from: "split-trx", target: "skill", side: true, gear: ["wall"], cues: ["Start in a normal wall sit.", "Straighten one leg in front of you.", "Keep your hips level."] },
-    "pistol": { name: "Pistol squat", muscle: "quads", also: ["hams", "core"], from: "one-leg", target: "heavy", side: true, gear: [], needs: { "one-leg": 10, "one-wall-sit": 15, "leg-lift": 10 }, cues: ["Own the TRX version first.", "Reach your arms forward for balance.", "Keep your heel down."] },
-    "climber": { name: "Mountain climber", muscle: "core", also: ["shoulders"], from: "dead-bug", target: "reps", side: true, gear: ["floor"], cues: ["Hands under your shoulders.", "Drive one knee toward your chest.", "Keep your hips low and steady."] },
-    "hollow": { name: "Hollow hold", muscle: "core", from: "plank", target: "hold", gear: ["floor"], cues: ["Press your lower back into the floor.", "Reach your arms and legs long.", "Bend your knees if your back lifts."] },
-    "side-dip": { name: "Side plank dip", muscle: "core", also: ["shoulders"], from: "side-plank", spot: [2, 2], target: "reps", side: true, gear: ["floor"], cues: ["Start in a side plank.", "Lower your hip toward the floor.", "Lift it back above level."] },
-    "trx-plank": { name: "TRX plank", muscle: "core", also: ["shoulders"], from: "side-plank", target: "hold", gear: ["trx", "floor"], cues: ["Toes in the straps, elbows under your shoulders.", "Brace before you lift your knees.", "Don't let your hips sag."] },
-    "fallout": { name: "TRX fallout", muscle: "core", also: ["shoulders", "back"], from: "side-plank", target: "reps", gear: ["trx"], needs: { "plank": 45 }, cues: ["Face away from the anchor, arms straight.", "Lean out as your arms go overhead.", "Pull back with your abs, not your arms."] },
+    "l-pull": { name: "L-sit pull-up", muscle: "back", also: ["core", "biceps", "quads", "shoulders"], from: "pull-up", target: "heavy", gear: ["bar"], needs: { "pull-up": 10, "l-sit": 15, "leg-raise": 10, "scap-pull": 10, "bent-hang": 15 }, cues: ["Lift your legs level before you pull.", "Keep your knees as straight as you can.", "Don't swing."] },
+    "tuck-lever": { name: "Tuck front lever", muscle: "back", also: ["core"], from: "pull-up", target: "skill", gear: ["bar"], needs: { "pull-up": 8, hollow: 30, "scap-pull": 10 }, cues: ["Tuck your knees tight to your chest.", "Lift your hips until your back is level.", "Push down on the bar with straight arms."] },
+    "front-lever": { name: "Front lever", muscle: "back", also: ["core"], from: "straddle-lever", target: "lever", gear: ["bar"], needs: { "straddle-lever": 8, "leg-raise": 15 }, cues: ["Own the tuck hold first.", "Stretch one leg at a time.", "Keep your body in one straight line."] },
+    "muscle-up": { name: "Muscle-up", muscle: "back", also: ["chest", "triceps"], from: "muscle-lower", target: "feat", gear: ["openbar"], swap: ["pull-high", "row-low"], needs: { "pull-up": 12, "pull-high": 5, "bar-dip": 5, "muscle-lower": 3 }, cues: ["Needs a fixed bar with space above it, not a doorway bar.", "Build strong pull-ups and dips first.", "Pull high, then lean over and press."] },
+    "superman": { name: "Superman hold", muscle: "back", also: ["hams", "shoulders"], from: "prone-pull", target: "hold", gear: ["floor"], swap: ["row-tall"], cues: ["Lie face down with your arms ahead of you.", "Lift your chest, arms and legs a little.", "Look at the floor."] },
+    "back-bridge": { name: "Back bridge", muscle: "back", also: ["shoulders", "hams"], from: "superman", target: "skill", gear: ["floor"], swap: ["row-tall"], needs: { "glute-bridge": 30, "wall-slide": 15 }, cues: ["Hands by your ears, feet flat.", "Push your hips up and straighten your arms.", "Spread the bend out; don't force your lower back."] },
+    "arch-hang": { name: "Arch hang", muscle: "back", also: ["forearms"], from: "scap-pull", target: "skill", gear: ["bar"], swap: ["row-tall"], cues: ["Hang, then pull your shoulder blades down and back.", "Lift your chest toward the bar.", "Keep your arms straight."] },
+    "row-wide": { name: "TRX wide row", muscle: "back", also: ["shoulders", "biceps"], from: "row-lean", target: "reps", gear: ["trx"], swap: ["prone-pull"], cues: ["Turn your palms down and flare your elbows out.", "Pull until your hands are beside your chest.", "Keep your body straight."] },
+    "row-feetup": { name: "Feet-raised TRX row", muscle: "back", also: ["biceps", "core"], from: "row-low", target: "reps", gear: ["trx", "step"], swap: ["row-low", "prone-pull"], cues: ["Heels on something sturdy, body level.", "Pull the handles to your lower ribs.", "Don't let your hips drop."] },
+    "row-archer": { name: "TRX archer row", muscle: "back", also: ["biceps", "core"], from: "row-low", target: "heavy", side: true, gear: ["trx"], swap: ["prone-pull"], cues: ["Pull with one arm and keep the other straight.", "Lean toward the working arm.", "Stand taller to start."] },
+    "row-one": { name: "One-arm TRX row", muscle: "back", also: ["biceps", "core", "forearms"], from: "row-archer", target: "heavy", side: true, gear: ["trx"], swap: ["prone-pull"], cues: ["Put one handle through the other, or use single-handle mode.", "Keep your hips and shoulders square.", "Lower slowly."] },
+    "pull-trx": { name: "Feet-assisted TRX pull-up", muscle: "back", also: ["biceps", "forearms"], from: "row-low", target: "reps", gear: ["trx", "floor"], swap: ["row-lean", "prone-pull"], cues: ["Shorten the straps and sit under the anchor.", "Pull up, using your feet as little as you can.", "Lower to straight arms."] },
+    "pull-jump": { name: "Jumping pull-up", muscle: "back", also: ["biceps", "quads"], from: "row-low", target: "reps", gear: ["bar", "step"], swap: ["row-low"], cues: ["Use a step so the bar is within easy reach.", "Give yourself just enough of a push to clear the bar.", "Lower slowly every time."] },
+    "pull-wide": { name: "Wide pull-up", muscle: "back", also: ["biceps", "forearms"], from: "pull-up", target: "heavy", gear: ["bar"], swap: ["row-low"], cues: ["Hands wider than your shoulders.", "Pull your elbows down toward your ribs.", "Skip this one if it bothers your shoulders."] },
+    "pull-commando": { name: "Side-on pull-up", muscle: "back", also: ["biceps", "core", "forearms"], from: "pull-up", target: "heavy", side: true, gear: ["bar"], swap: ["row-low"], cues: ["Stand side-on to the bar, one hand in front of the other.", "Pull one shoulder up to the bar.", "Swap sides each rep."] },
+    "pull-high": { name: "Chest-to-bar pull-up", muscle: "back", also: ["biceps", "forearms"], from: "pull-up", target: "feat", gear: ["bar"], swap: ["row-low"], needs: { "pull-up": 8 }, cues: ["Pull hard until your upper chest reaches the bar.", "Lead with your chest, not your chin.", "Don't swing."] },
+    "pull-archer": { name: "Archer pull-up", muscle: "back", also: ["biceps", "core", "forearms"], from: "pull-wide", target: "feat", side: true, gear: ["bar"], swap: ["row-low"], needs: { "pull-wide": 8, "pull-up": 12 }, cues: ["Use a very wide grip.", "Pull toward one hand and keep the other arm straight.", "Lower under control."] },
+    "pull-typewriter": { name: "Typewriter pull-up", muscle: "back", also: ["biceps", "core", "forearms"], from: "pull-archer", target: "feat", gear: ["bar"], swap: ["row-low"], needs: { "pull-archer": 5, "pull-up": 15 }, cues: ["Pull up to one hand.", "Stay high and slide across to the other hand.", "One full trip across is one rep."] },
+    "muscle-lower": { name: "Muscle-up lowering", muscle: "back", also: ["chest", "triceps"], from: "pull-high", target: "feat", gear: ["openbar"], swap: ["pull-high"], needs: { "pull-high": 3, "bar-dip": 5 }, cues: ["Start above the bar with straight arms.", "Lower through the dip, then roll slowly under the bar.", "Finish in a full hang."] },
+    "adv-lever": { name: "Open tuck front lever", muscle: "back", also: ["core"], from: "tuck-lever", target: "lever", gear: ["bar"], swap: ["row-low"], needs: { "tuck-lever": 15, hollow: 45 }, cues: ["Start from a solid tuck.", "Move your knees away until your hips are at a right angle.", "Keep your back flat and arms straight."] },
+    "one-leg-lever": { name: "One-leg front lever", muscle: "back", also: ["core"], from: "adv-lever", target: "lever", side: true, gear: ["bar"], swap: ["row-low"], needs: { "adv-lever": 10, "leg-raise": 10 }, cues: ["Hold an open tuck, then straighten one leg.", "Keep your hips level.", "Swap legs next set."] },
+    "straddle-lever": { name: "Straddle front lever", muscle: "back", also: ["core"], from: "one-leg-lever", target: "lever", gear: ["bar"], swap: ["row-low"], needs: { "one-leg-lever": 10, "pull-up": 12 }, cues: ["Straighten both legs out wide.", "Push down on the bar with straight arms.", "Bring your legs closer as you get stronger."] },
+    "lever-row": { name: "Tuck front lever row", muscle: "back", also: ["core", "biceps"], from: "tuck-lever", target: "heavy", gear: ["bar"], swap: ["row-low"], needs: { "tuck-lever": 15, "row-low": 15, "pull-up": 8 }, cues: ["Hold a tuck lever.", "Pull your hips toward the bar and keep your back level.", "Lower to straight arms."] },
+    "german-hang": { name: "German hang", muscle: "back", also: ["shoulders", "forearms"], from: "skin-cat-tuck", target: "skill", gear: ["bar"], swap: ["row-tall"], needs: { "skin-cat-tuck": 3, "dead-hang": 30 }, cues: ["Only go as far as your shoulders allow.", "Keep your feet close to the floor so you can step out.", "Ease in and out slowly."] },
+    "skin-cat-tuck": { name: "Tucked skin the cat", muscle: "back", also: ["shoulders", "core"], from: "arch-hang", target: "feat", gear: ["bar"], swap: ["row-tall"], needs: { "pull-up": 5, "knee-raise": 10, "dead-hang": 30 }, cues: ["Tuck your knees and roll back between your arms.", "Stop where your shoulders feel comfortable.", "Reverse the same way, slowly."] },
+    "back-tuck": { name: "Tuck back lever", muscle: "back", also: ["shoulders", "core", "biceps"], from: "german-hang", target: "skill", gear: ["bar"], swap: ["row-tall"], needs: { "german-hang": 30, "pull-up": 5 }, cues: ["Go in from a tucked skin the cat.", "Face the floor with your back level.", "Keep your elbows locked."] },
+    "back-adv": { name: "Open tuck back lever", muscle: "back", also: ["shoulders", "core", "biceps"], from: "back-tuck", target: "lever", gear: ["bar"], swap: ["row-tall"], needs: { "back-tuck": 15, superman: 30 }, cues: ["Move your knees away from your chest.", "Keep your back flat and level.", "Come back to a tuck before you rest."] },
+    "back-straddle": { name: "Straddle back lever", muscle: "back", also: ["shoulders", "core", "biceps"], from: "back-adv", target: "lever", gear: ["bar"], swap: ["row-tall"], needs: { "back-adv": 10, hollow: 45 }, cues: ["Straighten your legs out wide.", "Squeeze your glutes to stay level.", "Stop if your elbows start to bend."] },
+    "back-lever": { name: "Back lever", muscle: "back", also: ["shoulders", "core", "biceps"], from: "back-straddle", target: "lever", gear: ["bar"], swap: ["row-tall"], needs: { "back-straddle": 5, superman: 60 }, cues: ["Bring your legs together slowly over many sessions.", "Keep one straight line from head to toe.", "Lower into it; don't drop."] },
+
+    // ---- Biceps ----
+    "curl-tall": { name: "TRX curl, standing tall", muscle: "biceps", also: ["forearms"], target: "reps", gear: ["trx"], cues: ["Palms up, elbows at shoulder height.", "Bend only at the elbows.", "Bring your hands toward your forehead."] },
+    "curl-lean": { name: "TRX curl, leaning back", muscle: "biceps", also: ["forearms"], from: "curl-tall", target: "reps", gear: ["trx"], cues: ["Walk your feet forward to lean further.", "Keep your elbows high.", "Lower slowly to straight arms."] },
+    "chin-up": { name: "Chin-up", muscle: "biceps", also: ["back", "forearms"], from: "chin-lower", target: "heavy", gear: ["bar"], swap: ["curl-lean"], cues: ["Palms face you.", "Pull your chest toward the bar.", "Lower all the way to straight arms."] },
+    "bent-hang": { name: "Bent-arm hang", muscle: "biceps", also: ["back", "forearms"], from: "chin-lower", target: "skill", gear: ["bar"], cues: ["Palms face you, elbows at a right angle.", "Keep your shoulders down.", "Lower slowly when you finish."] },
+    "one-curl": { name: "One-arm TRX curl", muscle: "biceps", also: ["forearms", "core"], from: "curl-low", target: "heavy", side: true, gear: ["trx"], needs: { "curl-low": 10, "side-plank": 30 }, cues: ["Stand tall to start; it's a big jump.", "Don't let your body twist.", "Lower slowly."] },
+    "curl-hammer": { name: "TRX hammer curl", muscle: "biceps", also: ["forearms"], from: "curl-tall", target: "reps", gear: ["trx"], cues: ["Palms face each other the whole way.", "Bend only at the elbows.", "Keep your wrists straight."] },
+    "curl-slow": { name: "Slow TRX curl", muscle: "biceps", also: ["forearms"], from: "curl-tall", target: "reps", gear: ["trx"], cues: ["Curl up for 2 seconds.", "Lower for 4 seconds.", "Keep your elbows high."] },
+    "curl-hold": { name: "TRX curl hold", muscle: "biceps", also: ["forearms"], from: "curl-lean", target: "skill", gear: ["trx"], swap: ["chin-lower"], cues: ["Curl halfway and stop at a right angle.", "Keep your elbows high.", "Lean back further to make it harder."] },
+    "curl-low": { name: "Low TRX curl", muscle: "biceps", also: ["forearms", "core"], from: "curl-lean", target: "heavy", gear: ["trx", "floor"], swap: ["curl-lean", "chin-lower"], cues: ["Walk your feet well under the anchor.", "Keep your hips up and elbows high.", "Bring your forehead toward your hands."] },
+    "chin-lower": { name: "Slow chin-up lowering", muscle: "biceps", also: ["back", "forearms"], from: "curl-lean", target: "heavy", gear: ["bar"], swap: ["curl-lean"], cues: ["Step up so your chin starts over the bar, palms facing you.", "Take about 5 seconds to lower.", "Step back up for each rep."] },
+    "chin-close": { name: "Close-grip chin-up", muscle: "biceps", also: ["back", "forearms"], from: "chin-up", target: "heavy", gear: ["bar"], swap: ["curl-lean"], cues: ["Palms facing you, hands almost touching.", "Pull your chest toward your hands.", "Lower all the way."] },
+    "chin-slow": { name: "Slow chin-up", muscle: "biceps", also: ["back", "forearms"], from: "chin-up", target: "feat", gear: ["bar"], swap: ["curl-lean"], cues: ["Pull up for 2 seconds.", "Lower for 5 seconds.", "Stay in control all the way down."] },
+    "chin-archer": { name: "Archer chin-up", muscle: "biceps", also: ["back", "forearms"], from: "chin-close", target: "feat", side: true, gear: ["bar"], swap: ["curl-lean"], needs: { "chin-up": 12, "chin-close": 8 }, cues: ["Hands wide, palms facing you.", "Pull toward one hand and let the other arm straighten.", "Swap sides."] },
+    "chin-one-lower": { name: "One-arm chin-up lowering", muscle: "biceps", also: ["back", "forearms", "core"], from: "chin-archer", target: "feat", side: true, gear: ["bar"], swap: ["curl-lean"], needs: { "chin-archer": 5, "chin-up": 15, "one-arm-hang": 20 }, cues: ["Get to the top with two hands, then let go with one.", "Lower as slowly as you can.", "Stop if your elbow aches."] },
+    "chin-one": { name: "One-arm chin-up", muscle: "biceps", also: ["back", "forearms", "core"], from: "chin-one-lower", target: "feat", side: true, gear: ["bar"], swap: ["curl-lean"], needs: { "chin-one-lower": 3, "one-arm-hang": 35, "chin-up": 15 }, cues: ["Start from an active hang, not a loose one.", "Pull your elbow toward your hip.", "Give your elbows plenty of rest days."] },
+
+    // ---- Forearms & Grip ----
+    "dead-hang": { name: "Longer dead hang", muscle: "forearms", also: ["back"], from: "hang-assist", target: "grip", gear: ["bar"], cues: ["Wrap your thumbs around the bar.", "Keep your shoulders lightly engaged.", "Step down when your grip goes; don't drop."] },
+    "towel-hang": { name: "Towel hang", muscle: "forearms", also: ["back"], from: "towel-mix", target: "grip", gear: ["bar"], cues: ["Loop two strong towels over the bar.", "Test them with part of your weight first.", "Squeeze hard and keep breathing."] },
+    "one-arm-hang": { name: "One-arm hang", muscle: "forearms", also: ["back", "core"], from: "hang-switch", target: "skill", side: true, gear: ["bar"], needs: { "dead-hang": 60 }, cues: ["Get comfortable with two-arm hangs first.", "Keep your shoulder pulled down and active.", "Bring the other hand back before you let go."] },
+    "towel-pull": { name: "Towel pull-up", muscle: "forearms", also: ["back", "biceps"], from: "towel-hang", target: "heavy", gear: ["bar"], needs: { "towel-hang": 30, "pull-up": 8 }, cues: ["Loop two strong towels over the bar and test them.", "Grip hard before you pull.", "Lower under control."] },
+    "finger-push": { name: "Fingertip wall push-up", muscle: "forearms", also: ["chest"], from: "wrist-push", target: "reps", gear: ["wall"], cues: ["Spread your fingers and press with the pads.", "Stand closer to make it easier.", "Stop if your fingers buckle."] },
+    "wrist-rock": { name: "Wrist rock", muscle: "forearms", also: ["shoulders"], target: "volume", gear: ["floor"], swap: ["towel-wring"], cues: ["On hands and knees, palms flat.", "Rock gently forward and back over your hands.", "Stay in a comfortable range."] },
+    "hang-assist": { name: "Feet-assisted hang", muscle: "forearms", also: ["back"], target: "hold", gear: ["bar", "step"], swap: ["wrist-rock"], cues: ["Hold the bar and keep some weight on your feet.", "Take more weight on your hands over time.", "Relax your neck."] },
+    "curl-reverse": { name: "Reverse-grip TRX curl", muscle: "forearms", also: ["biceps"], from: "hang-assist", target: "reps", gear: ["trx"], swap: ["wrist-rock"], cues: ["Palms face down the whole way.", "Bend only at the elbows.", "Stand taller than for a normal curl."] },
+    "towel-wring": { name: "Towel wring", muscle: "forearms", from: "wrist-rock", target: "volume", side: true, gear: [], cues: ["Hold a rolled towel out in front of you.", "Twist it as hard as you can, then reverse.", "One twist each way is one rep."] },
+    "wrist-push": { name: "Kneeling wrist push-up", muscle: "forearms", also: ["shoulders"], from: "wrist-rock", target: "reps", gear: ["floor"], swap: ["towel-wring"], cues: ["Kneel with your palms down and arms straight.", "Roll up onto your knuckles, then lower slowly.", "Put very little weight on your hands at first."] },
+    "finger-knee": { name: "Fingertip push-up from knees", muscle: "forearms", also: ["chest", "triceps"], from: "finger-push", target: "heavy", gear: ["floor"], swap: ["finger-push"], cues: ["Spread your fingers and press with the pads.", "Keep your fingers slightly curved.", "Stop if any finger gives way."] },
+    "finger-floor": { name: "Fingertip push-up", muscle: "forearms", also: ["chest", "triceps"], from: "finger-knee", target: "heavy", gear: ["floor"], swap: ["finger-push"], needs: { "finger-knee": 10, "push-floor": 20 }, cues: ["Own the knee version first.", "Spread your weight across all your fingers.", "Stop well before your fingers tire."] },
+    "hang-switch": { name: "Hand-switch hang", muscle: "forearms", also: ["back", "core"], from: "dead-hang", target: "heavy", side: true, gear: ["bar"], swap: ["wrist-rock"], cues: ["Hang with straight arms and active shoulders.", "Shift your weight and lift one hand for a second.", "Swap hands without swinging."] },
+    "towel-mix": { name: "One-towel hang", muscle: "forearms", also: ["back"], from: "dead-hang", target: "skill", side: true, gear: ["bar"], swap: ["wrist-rock"], cues: ["One hand on the bar, one on a towel.", "Test the towel with part of your weight first.", "Put more weight on the towel hand over time."] },
+    "finger-hang": { name: "Three-finger hang", muscle: "forearms", also: ["back"], from: "dead-hang", target: "skill", gear: ["bar"], swap: ["wrist-rock"], needs: { "dead-hang": 60 }, cues: ["Hang from your three middle fingers on each hand.", "Ease your weight on slowly.", "Stop if a finger joint hurts."] },
+    "towel-one": { name: "One-arm towel hang", muscle: "forearms", also: ["back", "core"], from: "one-arm-hang", target: "lever", side: true, gear: ["bar"], swap: ["wrist-rock"], needs: { "one-arm-hang": 35, "towel-hang": 45 }, cues: ["Use one strong towel folded over the bar.", "Squeeze hard and keep your shoulder active.", "Keep a foot near the floor to step down."] },
+
+    // ---- Core ----
+    "dead-bug": { name: "Dead bug", muscle: "core", target: "reps", side: true, gear: ["floor"], cues: ["Press your lower back into the floor.", "Reach the opposite arm and leg away.", "Move slowly and breathe out as you reach."] },
+    "plank": { name: "Plank", muscle: "core", also: ["shoulders"], target: "hold", gear: ["floor"], cues: ["Elbows under your shoulders.", "Squeeze your glutes and brace.", "Don't let your hips sag or pike."] },
+    "side-plank": { name: "Side plank", muscle: "core", also: ["shoulders"], target: "hold", side: true, gear: ["floor"], cues: ["Elbow under your shoulder.", "Stack your feet and lift your hips.", "Keep your chest open."] },
+    "knee-raise": { name: "Hanging knee raise", muscle: "core", also: ["forearms"], target: "reps", gear: ["bar"], swap: ["dead-bug"], cues: ["Start from a still hang.", "Curl your knees up toward your chest.", "Lower slowly so you don't swing."] },
+    "leg-raise": { name: "Hanging leg raise", muscle: "core", also: ["forearms"], target: "reps", gear: ["bar"], swap: ["leg-lift"], cues: ["Keep your legs as straight as you can.", "Lift to hip height or higher.", "Lower slowly so you don't swing."] },
+    "leg-lift": { name: "Lying leg raise", muscle: "core", from: "dead-bug", target: "reps", gear: ["floor"], cues: ["Press your lower back into the floor.", "Lift your legs until they point up.", "Lower only as far as your back stays flat."] },
+    "climber": { name: "Mountain climber", muscle: "core", also: ["shoulders"], from: "dead-bug", target: "volume", side: true, gear: ["floor"], cues: ["Hands under your shoulders.", "Drive one knee toward your chest.", "Keep your hips low and steady."] },
+    "hollow": { name: "Hollow hold", muscle: "core", from: "leg-lift", target: "hold", gear: ["floor"], cues: ["Press your lower back into the floor.", "Reach your arms and legs long.", "Bend your knees if your back lifts."] },
+    "side-dip": { name: "Side plank dip", muscle: "core", also: ["shoulders"], from: "side-plank", target: "reps", side: true, gear: ["floor"], cues: ["Start in a side plank.", "Lower your hip toward the floor.", "Lift it back above level."] },
+    "trx-plank": { name: "TRX plank", muscle: "core", also: ["shoulders"], from: "plank", target: "hold", gear: ["trx", "floor"], cues: ["Toes in the straps, elbows under your shoulders.", "Brace before you lift your knees.", "Don't let your hips sag."] },
+    "fallout": { name: "TRX fallout", muscle: "core", also: ["shoulders", "back"], from: "plank-long", target: "reps", gear: ["trx"], cues: ["Face away from the anchor, arms straight.", "Lean out as your arms go overhead.", "Pull back with your abs, not your arms."] },
     "trx-tuck": { name: "TRX knee tuck", muscle: "core", also: ["shoulders"], from: "trx-plank", target: "reps", gear: ["trx", "floor"], cues: ["Toes in the straps, hands on the floor.", "Pull your knees to your chest.", "Return slowly to a straight body."] },
-    "trx-pike": { name: "TRX pike", muscle: "core", also: ["shoulders"], from: "trx-tuck", target: "heavy", gear: ["trx", "floor"], needs: { "trx-tuck": 10, "pike": 5 }, cues: ["Keep your legs straight.", "Lift your hips toward the ceiling.", "Lower with control."] },
-    "l-sit": { name: "Floor L-sit", muscle: "core", also: ["triceps", "quads"], from: "knee-raise", target: "skill", gear: ["floor"], needs: { "knee-raise": 10, "tri-press": 5 }, cues: ["Hands flat beside your hips.", "Push down and lift off the floor.", "Start with your knees bent if you need to."] },
+    "trx-pike": { name: "TRX pike", muscle: "core", also: ["shoulders"], from: "trx-tuck", target: "heavy", gear: ["trx", "floor"], needs: { "trx-tuck": 12 }, cues: ["Keep your legs straight.", "Lift your hips toward the ceiling.", "Lower with control."] },
+    "l-sit": { name: "Floor L-sit", muscle: "core", also: ["triceps", "quads"], from: "l-one", target: "skill", gear: ["floor"], needs: { "l-one": 5, "l-tuck": 20 }, cues: ["Hands flat beside your hips.", "Push down and lift off the floor.", "Start with your knees bent if you need to."] },
     "toes-bar": { name: "Toes to bar", muscle: "core", also: ["forearms", "back"], from: "leg-raise", target: "heavy", gear: ["bar"], needs: { "leg-raise": 10, "dead-hang": 30 }, cues: ["Start from a still hang.", "Lift your feet all the way to the bar.", "Lower slowly so you don't swing."] },
-    "finger-push": { name: "Fingertip wall push-up", muscle: "forearms", also: ["chest"], from: "curl-tall", target: "reps", gear: ["wall"], cues: ["Spread your fingers and press with the pads.", "Stand closer to make it easier.", "Stop if your fingers buckle."] },
-    "bent-hang": { name: "Bent-arm hang", muscle: "biceps", also: ["back", "forearms"], from: "chin-up", target: "skill", gear: ["bar"], cues: ["Palms face you, elbows at a right angle.", "Keep your shoulders down.", "Lower slowly when you finish."] },
-    "tri-press": { name: "Floor triceps press", muscle: "triceps", also: ["core"], from: "triceps", spot: [1, 1], target: "heavy", gear: ["floor"], cues: ["Start in a forearm plank.", "Press your palms down until your arms are straight.", "Do it from your knees to make it easier."] },
-    "one-curl": { name: "One-arm TRX curl", muscle: "biceps", also: ["forearms", "core"], from: "chin-up", target: "heavy", side: true, gear: ["trx"], needs: { "curl-lean": 12, "side-plank": 30 }, cues: ["Stand tall to start; it's a big jump.", "Don't let your body twist.", "Lower slowly."] },
+    "plank-knee": { name: "Knee plank", muscle: "core", also: ["shoulders"], from: "dead-bug", target: "hold", gear: ["floor"], cues: ["Elbows under your shoulders, knees down.", "Squeeze your glutes.", "Make one line from head to knees."] },
+    "bird-dog": { name: "Bird dog", muscle: "core", also: ["back", "hams"], from: "dead-bug", target: "reps", side: true, gear: ["floor"], cues: ["Start on hands and knees.", "Reach the opposite arm and leg long.", "Keep your hips level."] },
+    "reverse-crunch": { name: "Reverse crunch", muscle: "core", from: "dead-bug", target: "reps", gear: ["floor"], cues: ["Lie on your back with your knees bent.", "Curl your hips off the floor toward your chest.", "Lower slowly; don't swing."] },
+    "side-knee": { name: "Knee side plank", muscle: "core", also: ["shoulders"], from: "dead-bug", target: "hold", side: true, gear: ["floor"], cues: ["Elbow under your shoulder, knees bent.", "Lift your hips into one line.", "Don't roll forward."] },
+    "shoulder-tap": { name: "Plank shoulder tap", muscle: "core", also: ["shoulders"], from: "plank", target: "reps", side: true, gear: ["floor"], cues: ["Start in a push-up position with your feet wide.", "Tap your opposite shoulder.", "Keep your hips still."] },
+    "plank-long": { name: "Long-reach plank", muscle: "core", also: ["shoulders"], from: "plank", target: "skill", gear: ["floor"], cues: ["Set your elbows ahead of your shoulders.", "Tuck your hips under and brace hard.", "Bring your elbows closer if your back sags."] },
+    "plank-11": { name: "One-arm, one-leg plank", muscle: "core", also: ["shoulders", "hams"], from: "shoulder-tap", target: "skill", side: true, gear: ["floor"], cues: ["From a push-up position, lift one arm and the opposite leg.", "Keep your hips square.", "Move your planted foot out for balance."] },
+    "hollow-rock": { name: "Hollow rock", muscle: "core", from: "hollow", target: "reps", gear: ["floor"], cues: ["Hold the hollow shape.", "Rock back and forth in one piece.", "Bend your knees to make it easier."] },
+    "v-up": { name: "V-up", muscle: "core", also: ["quads"], from: "hollow", target: "reps", gear: ["floor"], cues: ["Start long and flat.", "Fold up and reach for your toes.", "Lower slowly to the start."] },
+    "trx-anti": { name: "TRX side-on press-out", muscle: "core", also: ["shoulders"], from: "plank", target: "reps", side: true, gear: ["trx"], swap: ["plank"], cues: ["Stand side-on to the anchor and lean away slightly.", "Press your hands out from your chest.", "Don't let the straps turn you."] },
+    "trx-climber": { name: "TRX mountain climber", muscle: "core", also: ["shoulders"], from: "trx-plank", target: "reps", side: true, gear: ["trx", "floor"], swap: ["plank"], cues: ["Toes in the straps, hands under your shoulders.", "Drive one knee in at a time.", "Keep your hips level."] },
+    "trx-oblique": { name: "TRX twisting tuck", muscle: "core", also: ["shoulders"], from: "trx-tuck", target: "reps", side: true, gear: ["trx", "floor"], swap: ["plank"], cues: ["Toes in the straps, hands on the floor.", "Pull both knees toward one elbow.", "Return to straight before you switch."] },
+    "body-saw": { name: "TRX body saw", muscle: "core", also: ["shoulders"], from: "trx-plank", target: "reps", gear: ["trx", "floor"], swap: ["plank"], cues: ["Forearm plank with your toes in the straps.", "Slide your body back a few inches, then pull forward.", "Shorten the slide if your back sags."] },
+    "fallout-low": { name: "Low TRX fallout", muscle: "core", also: ["shoulders", "back"], from: "fallout", target: "heavy", gear: ["trx"], swap: ["plank-long"], cues: ["Lengthen the straps so you lean closer to the floor.", "Keep your ribs down and glutes tight.", "Only go as far as your back stays flat."] },
+    "side-star": { name: "Star side plank", muscle: "core", also: ["shoulders", "hams"], from: "side-dip", target: "skill", side: true, gear: ["floor"], cues: ["From a side plank, lift your top arm and leg.", "Keep your hips high.", "Don't roll back."] },
+    "copenhagen": { name: "Raised-leg side plank", muscle: "core", also: ["hams"], from: "side-star", target: "skill", side: true, gear: ["step", "floor"], swap: ["side-star"], needs: { "side-star": 20 }, cues: ["Top leg on something sturdy, elbow under your shoulder.", "Start with your knee supported, not your foot.", "Lift your hips into a straight line."] },
+    "knee-twist": { name: "Hanging twisting knee raise", muscle: "core", also: ["forearms"], from: "knee-raise", target: "reps", side: true, gear: ["bar"], swap: ["side-plank"], cues: ["Start from a still hang.", "Bring both knees up toward one side.", "Lower slowly so you don't swing."] },
+    "hang-l": { name: "Hanging L hold", muscle: "core", also: ["forearms", "quads"], from: "leg-raise", target: "skill", gear: ["bar"], swap: ["side-plank"], needs: { "leg-raise": 8, "dead-hang": 30 }, cues: ["Raise straight legs level and hold.", "Pull your shoulders down.", "Bend your knees if you swing."] },
+    "wipers": { name: "Hanging windshield wiper", muscle: "core", also: ["back", "forearms"], from: "toes-bar", target: "feat", side: true, gear: ["bar"], swap: ["side-plank"], needs: { "toes-bar": 8, "side-plank": 45, "dead-hang": 45 }, cues: ["Bring your feet to the bar first.", "Lower your legs to one side, then the other.", "Bend your knees to make it easier."] },
+    "l-tuck": { name: "Tuck L-sit", muscle: "core", also: ["triceps", "shoulders"], from: "knee-raise", target: "skill", gear: ["floor"], swap: ["knee-raise"], cues: ["Hands beside your hips, arms locked.", "Push down and lift with your knees tucked.", "Keep your shoulders away from your ears."] },
+    "l-one": { name: "One-leg L-sit", muscle: "core", also: ["triceps", "quads"], from: "l-tuck", target: "skill", side: true, gear: ["floor"], swap: ["knee-raise"], needs: { "l-tuck": 15 }, cues: ["From a tuck, straighten one leg.", "Keep both feet off the floor.", "Swap legs each set."] },
+    "l-straddle": { name: "Straddle L-sit", muscle: "core", also: ["triceps", "quads"], from: "l-sit", target: "lever", gear: ["floor"], swap: ["knee-raise"], needs: { "l-sit": 20 }, cues: ["Hands close in front of you, legs wide.", "Lean forward slightly and press.", "Keep both legs straight."] },
+    "v-sit": { name: "V-sit", muscle: "core", also: ["triceps", "quads"], from: "l-straddle", target: "lever", gear: ["floor"], swap: ["knee-raise"], needs: { "l-straddle": 15, "l-sit": 30, "v-up": 15 }, cues: ["Own a 30-second L-sit first.", "Lean back and lift your legs higher.", "Push your hips forward past your hands."] },
+    "dragon-tuck": { name: "Tucked dragon flag", muscle: "core", also: ["back"], from: "v-up", target: "feat", gear: ["anchor", "floor"], swap: ["v-up"], needs: { "leg-lift": 15, hollow: 45 }, cues: ["Lie down and grip something solid behind your head.", "Lift your hips with your knees tucked.", "Lower slowly, on your upper back, not your neck."] },
+    "dragon-flag": { name: "Dragon flag", muscle: "core", also: ["back"], from: "dragon-tuck", target: "feat", gear: ["anchor", "floor"], swap: ["v-up"], needs: { "dragon-tuck": 8, hollow: 60 }, cues: ["Own the tucked version first.", "Keep one line from shoulders to toes.", "Lower slowly and stop before your back arches."] },
+    "flag-tuck": { name: "Tuck human flag", muscle: "core", also: ["shoulders", "back"], from: "side-star", target: "lever", side: true, gear: ["pole"], swap: ["side-star"], needs: { "pull-up": 10, "dead-hang": 60, "side-plank": 45, "knee-raise": 10 }, cues: ["Use a solid upright pole.", "Top hand pulls, bottom hand pushes.", "Tuck your knees and lift your hips."] },
+    "human-flag": { name: "Human flag", muscle: "core", also: ["shoulders", "back"], from: "flag-tuck", target: "lever", side: true, gear: ["pole"], swap: ["side-star"], needs: { "flag-tuck": 10, "pull-up": 15, pike: 15 }, cues: ["Lock your bottom arm.", "Straighten your legs wide first, then together.", "Come down with control."] },
+
+    // ---- Quads ----
+    "wall-sit": { name: "Wall sit", muscle: "quads", also: ["hams"], target: "hold", gear: ["wall"], swap: ["squat-body"], cues: ["Back flat against the wall.", "Thighs level, knees over your ankles.", "Keep breathing."] },
+    "squat-trx": { name: "TRX squat", muscle: "quads", also: ["hams"], target: "reps", gear: ["trx"], swap: ["squat-body"], cues: ["Hold the straps lightly for balance.", "Sit back and down, heels planted.", "Drive up through your whole foot."] },
+    "split-squat": { name: "Split squat", muscle: "quads", also: ["hams"], target: "reps", side: true, gear: [], cues: ["Take a long step and keep it.", "Lower your back knee straight down.", "Push up through your front heel."] },
+    "split-trx": { name: "TRX rear-foot-up split squat", muscle: "quads", also: ["hams"], target: "reps", side: true, gear: ["trx"], swap: ["split-squat"], cues: ["Rest the top of your back foot in the strap.", "Keep your weight on the front leg.", "Stay near a wall in case you wobble."] },
+    "one-leg": { name: "TRX-assisted one-leg squat", muscle: "quads", also: ["hams", "core"], target: "reps", side: true, gear: ["trx"], swap: ["split-squat"], cues: ["Hold one leg out in front.", "Use the straps only as much as you need.", "Go only as low as you can control."] },
+    "squat-body": { name: "Bodyweight squat", muscle: "quads", also: ["hams"], from: "wall-sit", target: "volume", gear: [], cues: ["Feet about shoulder width.", "Sit back and down, heels planted.", "Drive up through your whole foot."] },
+    "lunge": { name: "Reverse lunge", muscle: "quads", also: ["hams"], from: "squat-trx", target: "reps", side: true, gear: [], cues: ["Step back and lower straight down.", "Keep your front heel planted.", "Push back up to standing."] },
+    "jump-squat": { name: "Jump squat", muscle: "quads", also: ["hams", "calves"], from: "squat-body", target: "reps", gear: [], cues: ["Dip, then jump straight up.", "Land softly and quietly.", "Stop when your landings get heavy."] },
+    "step-up": { name: "Step-up", muscle: "quads", also: ["hams"], from: "split-squat", target: "reps", side: true, gear: ["step"], swap: ["split-squat"], cues: ["Use a step that can't slide or tip.", "Put your whole foot on it.", "Stand tall, then step down slowly."] },
+    "one-wall-sit": { name: "One-leg wall sit", muscle: "quads", also: ["hams"], from: "wall-sit", target: "skill", side: true, gear: ["wall"], needs: { "wall-sit": 60 }, cues: ["Start in a normal wall sit.", "Straighten one leg in front of you.", "Keep your hips level."] },
+    "pistol": { name: "Pistol squat", muscle: "quads", also: ["hams", "core"], from: "one-leg-box", target: "feat", side: true, gear: [], needs: { "one-leg": 12, "split-squat": 15, "l-tuck": 15 }, cues: ["Own the TRX version first.", "Reach your arms forward for balance.", "Keep your heel down."] },
+    "squat-box": { name: "Squat to a box", muscle: "quads", also: ["hams"], from: "wall-sit", target: "volume", gear: ["step"], swap: ["wall-sit"], cues: ["Use a sturdy seat about knee height.", "Sit back until you touch it lightly.", "Stand up without rocking."] },
+    "squat-slow": { name: "Slow squat", muscle: "quads", also: ["hams"], from: "squat-body", target: "reps", gear: [], cues: ["Take 4 seconds down.", "Pause for 1 second at the bottom.", "Drive up through your whole foot."] },
+    "squat-side": { name: "Side-to-side squat", muscle: "quads", also: ["hams"], from: "squat-body", target: "reps", side: true, gear: [], cues: ["Take a wide stance.", "Sink over one leg and keep the other straight.", "Keep your heel down."] },
+    "sissy-trx": { name: "TRX lean-back squat", muscle: "quads", also: ["core"], from: "squat-trx", target: "reps", gear: ["trx"], swap: ["wall-sit"], cues: ["Hold the straps and rise onto your toes.", "Lean back as your knees travel forward.", "Go only as deep as your knees feel good."] },
+    "lunge-jump": { name: "Jump lunge", muscle: "quads", also: ["hams", "calves"], from: "jump-squat", target: "reps", side: true, gear: [], needs: { lunge: 15, "jump-squat": 10 }, cues: ["Start in a lunge and jump straight up.", "Swap legs in the air and land softly.", "Stop when your landings get heavy."] },
+    "one-leg-box": { name: "One-leg squat to a box", muscle: "quads", also: ["hams", "core"], from: "one-leg", target: "heavy", side: true, gear: ["step"], swap: ["one-leg"], cues: ["Stand on one leg in front of a sturdy seat.", "Lower until you touch it lightly.", "Use a lower seat as you get stronger."] },
+    "shrimp-easy": { name: "Assisted shrimp squat", muscle: "quads", also: ["hams"], from: "split-squat", target: "heavy", side: true, gear: ["trx"], swap: ["split-squat"], cues: ["Hold the straps and bend one knee behind you.", "Lower that knee gently to the floor.", "Drive up through your front heel."] },
+    "shrimp": { name: "Shrimp squat", muscle: "quads", also: ["hams", "core"], from: "shrimp-easy", target: "heavy", side: true, gear: ["floor"], swap: ["shrimp-easy"], needs: { "split-squat": 15, hinge: 10 }, cues: ["Hold your back foot with one hand.", "Lower your back knee softly to the floor.", "Lean forward for balance."] },
+    "shrimp-two": { name: "Two-hand shrimp squat", muscle: "quads", also: ["hams", "core"], from: "shrimp", target: "feat", side: true, gear: ["floor"], swap: ["shrimp-easy"], needs: { shrimp: 8 }, cues: ["Hold your back foot with both hands.", "Lower slowly; don't drop onto your knee.", "Own the one-hand version first."] },
+
+    // ---- Hamstrings & Glutes ----
+    "glute-bridge": { name: "Glute bridge", muscle: "hams", also: ["core"], target: "volume", gear: ["floor"], cues: ["Feet flat, close to your hips.", "Drive through your heels and lift.", "Squeeze your glutes at the top."] },
+    "one-bridge": { name: "One-leg glute bridge", muscle: "hams", also: ["core"], from: "glute-bridge", target: "reps", side: true, gear: ["floor"], cues: ["Hold one leg out straight.", "Keep your hips level.", "Push through your heel."] },
+    "ham-curl": { name: "TRX hamstring curl", muscle: "hams", also: ["core"], from: "ham-press", target: "reps", gear: ["trx", "floor"], cues: ["Heels in the straps, hips off the floor.", "Pull your heels toward you.", "Don't let your hips drop."] },
+    "hinge": { name: "One-leg hip hinge", muscle: "hams", also: ["core"], from: "hinge-trx", target: "reps", side: true, gear: [], cues: ["Stand on one leg with a soft knee.", "Tip forward from the hip, back flat.", "Squeeze your glutes to stand tall."] },
+    "hinge-two": { name: "Hip hinge", muscle: "hams", also: ["back"], from: "glute-bridge", target: "volume", gear: [], cues: ["Stand with soft knees, hands on your hips.", "Push your hips straight back and keep your back flat.", "Squeeze your glutes to stand."] },
+    "hinge-trx": { name: "TRX one-leg hinge", muscle: "hams", also: ["core"], from: "hinge-two", target: "reps", side: true, gear: ["trx"], swap: ["hinge-two"], cues: ["Hold the straps lightly for balance.", "Tip forward as your back leg lifts.", "Keep your hips square."] },
+    "side-leg": { name: "Side-lying leg raise", muscle: "hams", also: ["core"], from: "glute-bridge", target: "reps", side: true, gear: ["floor"], swap: ["hinge-two"], cues: ["Lie on your side with your hips stacked.", "Lift your top leg with your toes facing forward.", "Lower slowly."] },
+    "bridge-march": { name: "Marching bridge", muscle: "hams", also: ["core"], from: "glute-bridge", target: "reps", side: true, gear: ["floor"], swap: ["hinge-two"], cues: ["Hold the top of a glute bridge.", "Lift one foot, then the other.", "Keep your hips level."] },
+    "ham-press": { name: "TRX hip press", muscle: "hams", also: ["core"], from: "glute-bridge", target: "reps", gear: ["trx", "floor"], swap: ["glute-bridge", "hinge-two"], cues: ["Lie on your back with your heels in the straps.", "Press down through your heels and lift your hips.", "Lower slowly."] },
+    "thrust-one": { name: "One-leg hip thrust", muscle: "hams", also: ["core"], from: "one-bridge", target: "reps", side: true, gear: ["step", "floor"], swap: ["one-bridge", "hinge-two"], cues: ["Upper back on a sturdy seat, one foot planted.", "Drive your hips up until they're level.", "Keep your chin tucked."] },
+    "ham-walk": { name: "Hamstring walkout", muscle: "hams", also: ["core"], from: "bridge-march", target: "reps", gear: ["floor"], swap: ["hinge-two"], cues: ["Start at the top of a glute bridge.", "Walk your heels out in small steps, then back in.", "Keep your hips up the whole time."] },
+    "ham-slide": { name: "Sliding leg curl", muscle: "hams", also: ["core"], from: "ham-walk", target: "heavy", gear: ["floor"], swap: ["hinge-two"], cues: ["Heels on a towel on a smooth floor.", "Lift your hips and slide your heels out slowly.", "Pull them back in, or drop your hips and reset."] },
+    "ham-one": { name: "One-leg TRX hamstring curl", muscle: "hams", also: ["core"], from: "ham-curl", target: "heavy", side: true, gear: ["trx", "floor"], swap: ["glute-bridge", "hinge-two"], cues: ["One heel in the straps, other leg held up.", "Keep your hips high and level.", "Return slowly."] },
+    "nordic-lower": { name: "Nordic lowering", muscle: "hams", also: ["core"], from: "ham-curl", target: "feat", gear: ["anchor", "floor"], swap: ["ham-curl", "hinge-two"], needs: { "ham-slide": 8, "glute-bridge": 30 }, cues: ["Kneel on something soft with your heels held down.", "Lower as slowly as you can, hips straight.", "Catch yourself with your hands and push back up."] },
+    "nordic": { name: "Nordic curl", muscle: "hams", also: ["core"], from: "nordic-lower", target: "feat", gear: ["anchor", "floor"], swap: ["ham-curl", "hinge-two"], needs: { "nordic-lower": 5, plank: 60 }, cues: ["Own slow lowering all the way down first.", "Pull with your hamstrings to come back up.", "Don't bend at the hips."] },
+
+    // ---- Calves & Shins ----
+    "calf-two": { name: "Two-leg calf raise", muscle: "calves", target: "reps", gear: [], cues: ["Press through the balls of your feet.", "Pause at the top.", "Lower all the way down."] },
+    "calf-slow": { name: "Slow calf raise", muscle: "calves", target: "reps", gear: [], cues: ["Rise for 2 seconds.", "Pause for 1 second at the top.", "Lower for 3 seconds."] },
+    "calf-one": { name: "One-leg calf raise", muscle: "calves", target: "reps", side: true, gear: ["wall"], swap: ["calf-two"], cues: ["Fingertips on the wall for balance.", "Keep your standing knee nearly straight.", "Rise as high as you can."] },
+    "calf-one-slow": { name: "Slow one-leg calf raise", muscle: "calves", target: "reps", side: true, gear: ["wall"], swap: ["calf-slow"], cues: ["Fingertips on the wall for balance.", "Up for 2 seconds, pause, down for 3.", "Use a full range on every rep."] },
     "bent-calf": { name: "Bent-knee calf raise", muscle: "calves", from: "calf-slow", target: "reps", gear: [], cues: ["Keep your knees bent the whole time.", "Rise onto the balls of your feet.", "Lower slowly."] },
-    "hinge": { name: "One-leg hip hinge", muscle: "hams", also: ["core"], from: "wall-sit", target: "reps", side: true, gear: [], cues: ["Stand on one leg with a soft knee.", "Tip forward from the hip, back flat.", "Squeeze your glutes to stand tall."] },
     "shin-raise": { name: "Shin raise", muscle: "calves", from: "calf-two", target: "reps", gear: ["wall"], cues: ["Lean your hips on the wall, feet out in front.", "Lift your toes toward your shins.", "Lower them slowly."] },
-    "pogo": { name: "Pogo hop", muscle: "calves", from: "step-calf", target: "reps", gear: [], needs: { "calf-one": 15 }, cues: ["Small, quick hops off the balls of your feet.", "Keep your knees almost straight.", "Stop if your landings get heavy."] },
-    "step-calf": { name: "Step-edge calf raise", muscle: "calves", from: "calf-one-slow", target: "reps", side: true, gear: ["wall"], cues: ["Ball of your foot on a step that can't slide.", "Fingertips on a wall for balance.", "Drop your heel below the step, then rise."] }
+    "pogo": { name: "Pogo hop", muscle: "calves", from: "calf-slow", target: "volume", gear: [], cues: ["Small, quick hops off the balls of your feet.", "Keep your knees almost straight.", "Stop if your landings get heavy."] },
+    "step-calf": { name: "Step-edge calf raise", muscle: "calves", from: "calf-one-slow", target: "reps", side: true, gear: ["step", "wall"], swap: ["calf-one-slow", "calf-slow"], cues: ["Ball of your foot on a step that can't slide.", "Fingertips on a wall for balance.", "Drop your heel below the step, then rise."] },
+    "calf-lean": { name: "Leaning wall calf raise", muscle: "calves", from: "calf-two", target: "volume", gear: ["wall"], swap: ["calf-two"], cues: ["Hands on the wall and lean in, body straight.", "Let your heels sink, then rise high.", "Step further back for more stretch."] },
+    "calf-step-two": { name: "Two-leg step calf raise", muscle: "calves", from: "calf-two", target: "reps", gear: ["step", "wall"], swap: ["calf-two"], cues: ["Balls of your feet on a step that can't slide.", "Drop your heels below the step.", "Rise as high as you can."] },
+    "calf-lower": { name: "Two up, one down calf raise", muscle: "calves", from: "calf-slow", target: "reps", side: true, gear: ["wall"], swap: ["calf-slow"], cues: ["Rise on both feet.", "Shift to one foot and lower for 3 seconds.", "Keep your knee nearly straight."] },
+    "calf-hold": { name: "One-leg calf hold", muscle: "calves", from: "calf-one", target: "hold", side: true, gear: ["wall"], swap: ["calf-slow"], cues: ["Rise as high as you can on one foot and stay there.", "Fingertips on the wall for balance.", "Stop when your heel starts to drop."] },
+    "calf-pause": { name: "Stretch-pause step calf raise", muscle: "calves", from: "step-calf", target: "reps", side: true, gear: ["step", "wall"], swap: ["calf-one-slow", "calf-slow"], cues: ["One foot on a step that can't slide.", "Pause for 2 seconds in the bottom stretch.", "Rise without bouncing."] },
+    "calf-squat": { name: "Squat-hold calf raise", muscle: "calves", also: ["quads"], from: "bent-calf", target: "reps", gear: [], cues: ["Sit into a half squat and stay there.", "Lift both heels, then lower.", "Hold a wall if you need balance."] },
+    "pogo-one": { name: "One-leg pogo hop", muscle: "calves", from: "pogo", target: "reps", side: true, gear: [], needs: { pogo: 30, "calf-one": 15 }, cues: ["Own 30 easy two-leg hops first.", "Small, quick hops with a stiff ankle.", "Stop if your shin or heel hurts."] },
+    "shin-one": { name: "One-leg shin raise", muscle: "calves", from: "shin-raise", target: "reps", side: true, gear: ["wall"], swap: ["calf-two"], cues: ["Lean your hips on the wall, one foot out in front.", "Lift your toes toward your shin.", "Lower slowly."] }
   }
 };
 
@@ -297,11 +468,16 @@ const DATA = {
    FIGURES: the animated line figures, drawn from joints, no images.
    A pose is hip, shoulder, hands (a near, b far) and ankles (f near, g far)
    on a 200 x 170 board. Elbows and knees are worked out from those.
+   Extras: head (when the neck isn't in line), la and ll (shorter arm or leg
+   bones, for limbs pointing at you), kn and kg (which way a knee bends),
+   m (a middle pose), roll (the hips swing around the shoulders).
    Each figure goes from pose p to pose q and back over "s" seconds.
    ===================================================================== */
 const rad = d => d * Math.PI / 180;
 // body in one straight line from the ankle, leaning "deg" above horizontal
 const line = (x, y, deg, a, o = {}) => ({ f: [x, y], hip: [x + 52 * Math.cos(rad(deg)), y - 52 * Math.sin(rad(deg))], sh: [x + 92 * Math.cos(rad(deg)), y - 92 * Math.sin(rad(deg))], a, ...o });
+// the same, kneeling: straight from the knee up
+const kline = (x, y, deg, a, o = {}) => ({ f: [x - 25, y], hip: [x + 26 * Math.cos(rad(deg)), y - 26 * Math.sin(rad(deg))], sh: [x + 66 * Math.cos(rad(deg)), y - 66 * Math.sin(rad(deg))], a, ...o });
 // hip position plus how far the torso leans forward
 const body = (x, y, lean, a, f, o = {}) => ({ hip: [x, y], sh: [x + 40 * Math.sin(rad(lean)), y - 40 * Math.cos(rad(lean))], a, f, ...o });
 const hang = (y, f, o = {}) => ({ hip: [98, y + 40], sh: [98, y], a: [103, 18], f, ...o });
@@ -385,16 +561,158 @@ const FIGURES = {
   "hinge": { p: body(95, 107, 0, [98, 106], [95, 158], { g: [90, 157] }), q: body(90, 109, 76, [131, 138], [95, 158], { g: [40, 97] }), floor: 1 },
   "shin-raise": { p: { hip: [86, 109], sh: [82, 69], a: [88, 106], f: [112, 154], toe: [123, 161] }, q: { hip: [86, 109], sh: [82, 69], a: [88, 106], f: [112, 154], toe: [121, 145] }, wall: 74, floor: 1 },
   "pogo": { p: body(96, 104, 0, [100, 98], [97, 155], { toe: [105, 161] }), q: body(96, 86, 0, [100, 80], [96, 138], { toe: [100, 148] }), floor: 1, s: 1.2 },
-  "step-calf": { p: body(96, 96, 0, [132, 72], [96, 147], { toe: [105, 141], g: [76, 130] }), q: body(99, 76, 0, [132, 60], [99, 127], { toe: [105, 141], g: [79, 110] }), box: [101, 145, 34], wall: 137, floor: 1 }
+  "step-calf": { p: body(96, 96, 0, [132, 72], [96, 147], { toe: [105, 141], g: [76, 130] }), q: body(99, 76, 0, [132, 60], [99, 127], { toe: [105, 141], g: [79, 110] }), box: [101, 145, 34], wall: 137, floor: 1 },
+  "push-knee": { p: kline(62, 159, 36, [122, 159]), q: kline(62, 159, 12, [122, 159]), floor: 1, low: 1 },
+  "push-wide": { p: line(30, 155, 23, [122, 159], { la: 20 }), q: line(30, 155, 8, [122, 159], { la: 11 }), floor: 1, low: 1 },
+  "push-slow": { p: line(30, 155, 23, [118, 159]), q: line(30, 155, 7, [118, 159]), floor: 1, low: 1, s: 7 },
+  "push-stagger": { p: line(30, 155, 23, [128, 159], { b: [104, 159] }), q: line(30, 155, 8, [128, 159], { b: [104, 159] }), floor: 1, low: 1 },
+  "push-clap": { p: line(30, 155, 7, [118, 159]), q: line(30, 155, 27, [118, 149]), floor: 1, low: 1, s: 2 },
+  "push-archer": { p: line(30, 155, 23, [118, 159], { b: [138, 159] }), q: line(30, 155, 9, [118, 159], { b: [160, 157] }), floor: 1, low: 1 },
+  "push-typewriter": { p: line(30, 155, 9, [116, 159], { b: [160, 157] }), q: line(30, 155, 9, [160, 157], { b: [116, 159] }), floor: 1, low: 1 },
+  "one-arm-raised": { p: line(35, 158, 48, [125, 116], { b: [76, 112] }), q: line(35, 158, 34, [125, 116], { b: [84, 122] }), box: [116, 119, 50], floor: 1 },
+  "trx-press": { p: line(60, 158, 60, [144, 90]), q: line(60, 158, 48, [138, 94]), strap: [62, 6], floor: 1 },
+  "trx-fly": { p: line(60, 158, 60, [144, 88], { la: 20 }), q: line(60, 158, 46, [136, 100], { la: 8 }), strap: [62, 6], floor: 1 },
+  "trx-one-press": { p: line(60, 158, 60, [144, 90], { b: [92, 106] }), q: line(60, 158, 48, [138, 94], { b: [102, 112] }), strap: [62, 6], floor: 1 },
+  "push-trxfeet": { p: line(34, 126, 3, [126, 160]), q: line(34, 126, -8, [126, 160]), strap: [44, 6], strapTo: "f", floor: 1 },
+  "trx-atomic": { p: line(34, 126, -8, [126, 160]), q: { f: [92, 128], hip: [90, 103], sh: [125, 122], a: [126, 160] }, strap: [60, 6], strapTo: "f", floor: 1 },
+  "wall-slide": { p: body(95, 106, 0, [106, 51], [95, 158]), q: body(95, 106, 0, [98, 27], [95, 158]), wall: 82, floor: 1 },
+  "scap-push": { p: line(30, 155, 21, [118, 159]), q: line(30, 155, 25, [118, 159]), floor: 1, low: 1 },
+  "pike-raised": { p: { f: [70, 157], hip: [88, 108], sh: [122, 127], a: [153, 131] }, q: { f: [70, 157], hip: [93, 111], sh: [130, 125], a: [153, 131] }, box: [144, 134, 40], floor: 1 },
+  "trx-pike-push": { p: { f: [72, 128], hip: [98, 83], sh: [123, 114.5], a: [126, 153.5] }, q: { f: [72, 130], hip: [105, 96], sh: [130, 127], a: [126, 154] }, strap: [54, 6], strapTo: "f", floor: 1 },
+  "pike-feetup": { p: { f: [62, 112], hip: [104, 82], sh: [112, 121], a: [112, 160] }, q: { f: [62, 112], hip: [108, 92], sh: [116, 131], a: [112, 160] }, box: [28, 119, 44], floor: 1 },
+  "wall-walk": { p: line(34, 155, 23, [122, 159]), q: { sh: [66, 121], hip: [52, 83], f: [35, 34], a: [72, 160] }, wall: 24, floor: 1, s: 5 },
+  "hs-tap": { p: { sh: [112, 121], hip: [114, 81], f: [120, 29.5], a: [106, 160], b: [118, 160] }, q: { sh: [112, 121], hip: [114, 81], f: [120, 29.5], a: [101, 125], b: [116, 160] }, wall: 130, floor: 1 },
+  "hspu-lower": { p: { sh: [112, 121], hip: [114, 81], f: [120, 29.5], a: [112, 160] }, q: { sh: [112, 137], hip: [114, 97], f: [120, 45.5], a: [112, 160] }, wall: 130, floor: 1, s: 7, slow: 1 },
+  "free-hspu": { p: { sh: [100, 121], hip: [100, 81], f: [99, 29.5], a: [100, 160] }, q: { sh: [106, 137], hip: [99, 98], f: [91, 47], a: [100, 160] }, floor: 1 },
+  "hs-walk": { p: { sh: [98, 121], hip: [103, 81.5], f: [110, 30], a: [110, 158], b: [90, 160] }, q: { sh: [102, 121], hip: [107, 81.5], f: [114, 30], a: [90, 160], b: [110, 158] }, floor: 1, s: 2 },
+  "one-arm-hs": { p: { sh: [100, 121], hip: [100, 81], f: [74, 38], g: [126, 38], a: [100, 160], b: [112, 158] }, q: { sh: [101, 121], hip: [102, 81], f: [78, 37], g: [130, 40], a: [100, 160], b: [138, 131] }, floor: 1 },
+  "lean-hold": { p: line(30, 155, 23, [112, 159]), q: line(44, 155, 19, [112, 159]), floor: 1, low: 1, hold: 1 },
+  "frog": { p: { hip: [76, 129], sh: [109, 119], f: [84, 157], a: [116, 159] }, q: { hip: [82, 110], sh: [117, 122], f: [80, 141], a: [116, 160] }, floor: 1 },
+  "adv-planche": { p: { sh: [122, 121], hip: [82, 121], f: [56, 147], a: [108, 159] }, q: { sh: [122, 120], hip: [82, 119], f: [56, 145], a: [108, 159] }, floor: 1, hold: 1 },
+  "straddle-planche": { p: { sh: [126, 123], hip: [86, 122], f: [51, 121], a: [107, 159], ll: 17.5 }, q: { sh: [126, 122], hip: [86, 120.5], f: [51, 118], a: [107, 159], ll: 17.5 }, floor: 1, hold: 1 },
+  "planche": { p: { sh: [128, 124], hip: [88, 123], f: [36, 121], a: [107, 158.5] }, q: { sh: [128, 123], hip: [88, 121.5], f: [36, 119], a: [107, 158.5] }, floor: 1, hold: 1 },
+  "planche-push": { p: { sh: [122, 121], hip: [82, 121], f: [84, 146], a: [110, 160] }, q: { sh: [125, 138], hip: [85, 135], f: [90, 156], a: [110, 160] }, floor: 1 },
+  "t-raise": { p: line(95, 158, 65, [101, 52], { left: 1, la: 20 }), q: line(95, 158, 79, [103, 62], { la: 6 }), strap: [40, 6], floor: 1 },
+  "superman": { p: { hip: [90, 157], sh: [130, 157], a: [169, 157], f: [38, 158] }, q: { hip: [90, 157], sh: [129, 149], a: [165, 134], f: [40, 144] }, floor: 1, low: 1 },
+  "back-bridge": { p: { sh: [72, 156], hip: [112, 156], f: [130, 158], a: [58, 158] }, q: { sh: [72, 124], hip: [106, 110], f: [130, 156], a: [60, 160] }, floor: 1 },
+  "arch-hang": { p: hang(57, [94, 149]), q: { sh: [108, 57], hip: [95, 95], f: [75, 143], a: [103, 18] }, bar: 1, floor: 1 },
+  "row-wide": { p: line(85, 158, 45, [123, 64], { e: -1, left: 1, la: 20 }), q: line(85, 158, 60, [117, 66], { e: -1, la: 11 }), strap: [70, 6], floor: 1 },
+  "row-feetup": { p: line(40, 117, -3, [134, 82], { e: -1, left: 1 }), q: line(40, 117, 10, [133, 83], { e: -1 }), box: [16, 126, 38], strap: [136, 6], floor: 1 },
+  "row-archer": { p: line(85, 158, 45, [122, 65], { e: -1, left: 1, b: [125, 62] }), q: line(85, 158, 58, [121, 70], { e: -1, b: [100, 59] }), strap: [70, 6], both: 1, floor: 1 },
+  "row-one": { p: line(85, 158, 45, [123, 64], { e: -1, left: 1, b: [126, 112] }), q: line(85, 158, 60, [117, 66], { e: -1, b: [113, 105] }), strap: [70, 6], floor: 1 },
+  "pull-trx": { p: { sh: [100, 100], hip: [96, 139], f: [134, 157], a: [105, 61] }, q: { sh: [105, 78], hip: [100, 118], f: [134, 157], a: [108, 61] }, strap: [106, 6], floor: 1 },
+  "pull-jump": { p: hang(58, [96, 128]), q: hang(31, [94, 122]), box: [76, 135, 42], bar: 1, floor: 1, s: 2.4 },
+  "pull-wide": { p: hang(58, [92, 147], { la: 20 }), q: hang(31, [92, 120], { la: 11 }), bar: 1, floor: 1 },
+  "pull-commando": { p: hang(58, [92, 147], { a: [98, 18], b: [108, 18] }), q: { sh: [106, 27], hip: [100, 66.5], f: [92, 116], a: [98, 18], b: [108, 18] }, bar: 1, floor: 1 },
+  "pull-high": { p: { sh: [98, 70], hip: [98, 110], f: [92, 159], a: [103, 30] }, q: { sh: [92, 29], hip: [96, 69], f: [92, 119], a: [103, 30] }, bar: 30, floor: 1 },
+  "pull-archer": { p: { sh: [108, 53], hip: [108, 93], f: [102, 142], a: [96, 18], b: [128, 18] }, q: { sh: [94, 31], hip: [95, 71], f: [90, 120], a: [96, 18], b: [133, 18] }, bar: 1, floor: 1 },
+  "pull-typewriter": { p: { sh: [84, 31], hip: [86, 71], f: [82, 120], a: [82, 18], b: [122, 18] }, q: { sh: [120, 31], hip: [118, 71], f: [114, 120], a: [82, 18], b: [122, 18] }, bar: 1, floor: 1 },
+  "muscle-lower": { p: { sh: [104, 22], hip: [98, 61.5], f: [88, 112], a: [103, 60] }, q: { sh: [96, 99], hip: [96, 139], f: [70, 158], a: [103, 60] }, bar: 62, floor: 1, s: 7, slow: 1 },
+  "adv-lever": { p: { sh: [112, 57], hip: [72, 60], f: [46, 34], a: [103, 18], kn: 1 }, q: { sh: [112, 57], hip: [72, 58.5], f: [46, 32.5], a: [103, 18] }, bar: 1, floor: 1, hold: 1 },
+  "one-leg-lever": { p: { sh: [114, 57], hip: [74, 59], f: [22, 62], g: [76, 36], a: [103, 18], kn: 1 }, q: { sh: [114, 57], hip: [74, 58], f: [22, 60], g: [76, 35], a: [103, 18] }, bar: 1, floor: 1, hold: 1 },
+  "straddle-lever": { p: { sh: [116, 56], hip: [76, 58], f: [41, 60], a: [103, 18], ll: 17.5 }, q: { sh: [116, 56], hip: [76, 57], f: [41, 58], a: [103, 18], ll: 17.5 }, bar: 1, floor: 1, hold: 1 },
+  "lever-row": { p: { sh: [112, 57], hip: [72, 60], f: [74, 36], a: [103, 18], kn: 1 }, q: { sh: [112, 36], hip: [72, 41], f: [75, 18], a: [103, 18] }, bar: 1, floor: 1 },
+  "german-hang": { p: { sh: [98, 57], hip: [112, 94], f: [98, 143], a: [103, 18], head: [84, 62] }, q: { sh: [98, 58], hip: [112, 96], f: [99, 146], a: [103, 18], head: [84, 64] }, bar: 1, floor: 1, hold: 1 },
+  "skin-cat-tuck": { p: hang(57, [114, 110]), q: { sh: [98, 57], hip: [116, 22], f: [108, 42], a: [103, 18] }, bar: 1, floor: 1, polar: 1, roll: 1, s: 5 },
+  "back-tuck": { p: { sh: [112, 57], hip: [72, 57], f: [74, 82], a: [103, 18] }, q: { sh: [112, 57], hip: [72, 56], f: [74, 80], a: [103, 18] }, bar: 1, floor: 1, hold: 1 },
+  "back-adv": { p: { sh: [112, 57], hip: [72, 57], f: [46, 83], a: [103, 18] }, q: { sh: [112, 57], hip: [72, 56], f: [46, 81], a: [103, 18] }, bar: 1, floor: 1, hold: 1 },
+  "back-straddle": { p: { sh: [116, 57], hip: [76, 58], f: [41, 61], a: [103, 18], ll: 17.5 }, q: { sh: [116, 57], hip: [76, 57], f: [41, 59], a: [103, 18], ll: 17.5 }, bar: 1, floor: 1, hold: 1 },
+  "back-lever": { p: { sh: [116, 57], hip: [76, 58], f: [24, 62], a: [103, 18] }, q: { sh: [116, 57], hip: [76, 57], f: [24, 60], a: [103, 18] }, bar: 1, floor: 1, hold: 1 },
+  "curl-hammer": { p: line(95, 158, 66, [99, 52], { e: -1, left: 1 }), q: line(95, 158, 78, [104, 50], { e: -1 }), strap: [40, 6], floor: 1 },
+  "curl-slow": { p: line(95, 158, 66, [99, 52], { e: -1, left: 1 }), q: line(95, 158, 78, [101, 52], { e: -1 }), strap: [40, 6], floor: 1, s: 7 },
+  "curl-hold": { p: line(85, 158, 54, [118, 62], { e: -1, left: 1 }), q: line(85, 158, 55, [118, 62], { e: -1, left: 1 }), strap: [66, 6], floor: 1, hold: 1 },
+  "curl-low": { p: line(60, 158, 30, [130, 74], { e: -1, left: 1 }), q: line(60, 158, 43, [126, 76], { e: -1 }), strap: [118, 6], floor: 1 },
+  "chin-lower": { p: hang(31, [92, 120]), q: hang(58, [92, 147]), bar: 1, floor: 1, s: 7, slow: 1 },
+  "chin-close": { p: hang(58, [92, 147], { b: [98, 18] }), q: hang(30, [92, 119], { b: [98, 18] }), bar: 1, floor: 1 },
+  "chin-slow": { p: hang(58, [92, 147]), q: hang(30, [92, 119]), bar: 1, floor: 1, s: 8 },
+  "chin-archer": { p: { sh: [108, 53], hip: [108, 93], f: [102, 142], a: [96, 18], b: [128, 18] }, q: { sh: [94, 30], hip: [95, 70], f: [90, 119], a: [96, 18], b: [132, 18] }, bar: 1, floor: 1 },
+  "chin-one-lower": { p: hang(31, [92, 120], { b: [108, 69] }), q: hang(58, [92, 147], { b: [106, 97] }), bar: 1, floor: 1, s: 7, slow: 1 },
+  "chin-one": { p: hang(58, [92, 147], { b: [106, 97] }), q: hang(31, [92, 120], { b: [108, 69] }), bar: 1, floor: 1 },
+  "tri-tall": { p: line(80, 158, 74, [143, 58]), q: line(80, 158, 66, [133, 60]), strap: [56, 6], floor: 1 },
+  "push-close-raised": { p: line(35, 158, 48, [125, 116]), q: line(35, 158, 34, [125, 116]), box: [116, 119, 50], floor: 1 },
+  "tri-low": { p: line(45, 158, 41, [151, 84]), q: line(45, 158, 32, [141, 98]), strap: [60, 6], floor: 1 },
+  "tri-one": { p: line(60, 158, 58, [144, 64], { b: [92, 106] }), q: line(60, 158, 48, [137, 74], { b: [102, 112] }), strap: [48, 6], floor: 1 },
+  "tri-knee": { p: kline(62, 159, 20, [136, 158]), q: kline(62, 159, 34, [136, 158]), floor: 1, low: 1 },
+  "tri-raised": { p: line(40, 158, 44, [140, 109]), q: line(40, 158, 29, [140, 109]), box: [132, 113, 44], floor: 1 },
+  "dip-bench": { p: { sh: [76, 79], hip: [88, 117], f: [122, 157], a: [70, 116] }, q: { sh: [82, 100], hip: [92, 138], f: [122, 157], a: [70, 116] }, box: [38, 119, 38], floor: 1 },
+  "dip-support": { p: { sh: [100, 51], hip: [98, 91], f: [86, 140], a: [103, 90] }, q: { sh: [100, 52.5], hip: [98, 92.5], f: [87, 141.5], a: [103, 90] }, dips: 92, floor: 1, hold: 1 },
+  "dip-lower": { p: { sh: [100, 51], hip: [98, 91], f: [86, 140], a: [103, 90] }, q: { sh: [112, 72], hip: [97, 109], f: [80, 156], a: [103, 90] }, dips: 92, floor: 1, s: 7, slow: 1 },
+  "dip": { p: { sh: [100, 51], hip: [98, 91], f: [86, 140], a: [103, 90] }, q: { sh: [112, 72], hip: [97, 109], f: [80, 156], a: [103, 90] }, dips: 92, floor: 1 },
+  "wrist-rock": { p: { hip: [70, 133], sh: [108, 121], f: [45, 159], a: [108, 160] }, q: { hip: [80, 134], sh: [119, 125], f: [47, 159], a: [108, 160] }, floor: 1, low: 1 },
+  "hang-assist": { p: hang(57, [96, 128]), q: hang(58.5, [96, 128]), box: [76, 135, 42], bar: 1, floor: 1, hold: 1 },
+  "curl-reverse": { p: line(95, 158, 66, [99, 52], { e: -1, left: 1 }), q: line(95, 158, 78, [101, 50], { e: -1 }), strap: [40, 6], floor: 1 },
+  "towel-wring": { p: body(95, 106, 0, [126, 78], [95, 158], { b: [126, 90] }), q: body(95, 106, 0, [126, 90], [95, 158], { b: [126, 78] }), cloth: 1, floor: 1, s: 2.4 },
+  "wrist-push": { p: { hip: [70, 133], sh: [108, 121], f: [45, 159], a: [108, 160] }, q: { hip: [71, 133], sh: [109, 115], f: [45, 159], a: [109, 154] }, floor: 1, low: 1 },
+  "finger-knee": { p: kline(62, 159, 38, [120, 157]), q: kline(62, 159, 14, [120, 157]), floor: 1, low: 1 },
+  "finger-floor": { p: line(30, 155, 24, [118, 157]), q: line(30, 155, 8, [118, 157]), floor: 1, low: 1 },
+  "hang-switch": { p: hang(57, [94, 149], { b: [92, 18] }), q: { sh: [101, 57], hip: [101, 97], f: [98, 149], a: [103, 18], b: [110, 95] }, bar: 1, floor: 1 },
+  "towel-mix": { p: hang(57, [94, 149], { a: [103, 36], b: [92, 18] }), q: hang(57.6, [97, 149], { a: [103, 36], b: [92, 18] }), bar: 1, towel: 1, floor: 1, hold: 1 },
+  "finger-hang": { p: hang(57, [94, 149]), q: hang(57.6, [97, 149]), bar: 1, floor: 1, hold: 1 },
+  "towel-one": { p: hang(82, [80, 158], { a: [103, 43], b: [108, 119] }), q: hang(82.6, [82, 158], { a: [103, 43], b: [108, 119] }), bar: 1, towel: 1, floor: 1, hold: 1 },
+  "plank-knee": { p: kline(62, 159, 18, [144, 158]), q: kline(62, 159, 19, [144, 158]), floor: 1, low: 1, hold: 1 },
+  "bird-dog": { p: { hip: [76, 133], sh: [114, 121], f: [51, 159], g: [51, 159], a: [114, 160], b: [114, 160] }, q: { hip: [76, 133], sh: [115, 124], f: [51, 159], g: [25, 126], a: [154, 118], b: [114, 160] }, floor: 1, low: 1 },
+  "reverse-crunch": { p: { hip: [112, 153], sh: [72, 153], a: [108, 160], f: [138, 127] }, q: { hip: [109, 140], sh: [72, 153], a: [108, 160], f: [102, 107] }, floor: 1, low: 1 },
+  "side-knee": { p: kline(62, 159, 17, [124, 101], { b: [142, 158] }), q: kline(62, 159, 18, [124, 100], { b: [142, 158] }), floor: 1, low: 1, hold: 1 },
+  "shoulder-tap": { p: line(30, 155, 23, [118, 159], { b: [116, 159] }), q: line(30, 155, 23, [126, 122], { b: [116, 159] }), floor: 1, low: 1 },
+  "plank-long": { p: line(28, 155, 8, [157, 158]), q: line(28, 155, 9, [157, 158]), floor: 1, low: 1, hold: 1 },
+  "plank-11": { p: line(30, 155, 23, [118, 159], { b: [116, 159], g: [30, 155] }), q: line(30, 155, 23, [153, 107], { b: [116, 159], g: [28, 121] }), floor: 1 },
+  "hollow-rock": { p: { hip: [112, 156], sh: [79, 134], a: [44, 115], f: [163, 146] }, q: { hip: [104, 156], sh: [66, 144], a: [27, 134], f: [152, 136] }, floor: 1, low: 1, s: 2 },
+  "v-up": { p: { hip: [106, 157], sh: [66, 157], a: [27, 151], f: [158, 157] }, q: { hip: [106, 156], sh: [85, 122], a: [122, 109], f: [142, 118] }, floor: 1, polar: 1, roll: 1, low: 1 },
+  "trx-anti": { p: body(95, 106, 0, [109, 76], [95, 158]), q: body(95, 106, 0, [134, 72], [95, 158]), strap: [16, 60], floor: 1 },
+  "trx-climber": { p: line(34, 126, 3, [126, 160], { g: [34, 126] }), q: { f: [90, 132], g: [34, 126], hip: [86, 123], sh: [126, 121], a: [126, 160] }, strap: [54, 6], strapTo: "g", both: 1, floor: 1 },
+  "trx-oblique": { p: line(34, 126, 3, [126, 160]), q: { f: [98, 130], hip: [90, 106], sh: [125, 122], a: [126, 160], ll: 22 }, strap: [64, 6], strapTo: "f", floor: 1 },
+  "body-saw": { p: line(42, 133, -3, [150, 159]), q: line(28, 133, -2, [150, 159]), strap: [40, 6], strapTo: "f", floor: 1 },
+  "fallout-low": { p: line(45, 158, 45, [126, 129]), q: line(45, 158, 19, [170, 113]), strap: [146, 6], floor: 1 },
+  "side-star": { p: line(35, 155, 12, [125, 96], { b: [143, 158], g: [35, 155] }), q: line(35, 155, 13, [125, 95], { b: [143, 158], g: [40, 119] }), floor: 1, low: 1 },
+  "copenhagen": { p: { f: [38, 126], hip: [86, 145], sh: [125, 137], a: [126, 98], b: [144, 158], g: [62, 158] }, q: { f: [38, 126], hip: [89, 130], sh: [128, 136], a: [128, 97], b: [144, 158], g: [60, 156] }, box: [16, 135, 36], floor: 1 },
+  "knee-twist": { p: hang(57, [96, 149], { ll: 26 }), q: hang(57, [116, 107], { ll: 21 }), bar: 1, floor: 1, polar: 1 },
+  "hang-l": { p: hang(57, [149, 94]), q: hang(57, [149, 92]), bar: 1, floor: 1, hold: 1 },
+  "wipers": { p: { sh: [98, 100], hip: [106, 61], f: [106, 10], a: [103, 62] }, q: { sh: [98, 100], hip: [108, 62], f: [150, 32], a: [103, 62] }, bar: 62, floor: 1, polar: 1 },
+  "l-tuck": { p: { sh: [90, 118], hip: [90, 158], f: [114, 158], a: [96, 160] }, q: { sh: [90, 114], hip: [90, 153], f: [108, 150], a: [96, 160] }, floor: 1, low: 1 },
+  "l-one": { p: { sh: [90, 114], hip: [90, 154], f: [108, 151], g: [108, 151], a: [96, 160] }, q: { sh: [90, 114], hip: [90, 154], f: [141, 149], g: [108, 151], a: [96, 160] }, floor: 1, low: 1 },
+  "l-straddle": { p: { sh: [92, 115], hip: [90, 154], f: [125, 149], a: [100, 160], ll: 18 }, q: { sh: [92, 114], hip: [90, 153], f: [125, 146], a: [100, 160], ll: 18 }, floor: 1, low: 1, hold: 1 },
+  "v-sit": { p: { sh: [82, 116], hip: [92, 154], f: [130, 119], a: [86, 160] }, q: { sh: [82, 115], hip: [92, 153], f: [129, 116], a: [86, 160] }, floor: 1, hold: 1 },
+  "dragon-tuck": { p: { sh: [76, 154], hip: [94, 119], f: [104, 98], a: [38, 150] }, q: { sh: [76, 154], hip: [115, 147], f: [126, 124], a: [38, 150] }, hook: 32, floor: 1, polar: 1, roll: 1 },
+  "dragon-flag": { p: { sh: [76, 154], hip: [97, 120], f: [124, 76], a: [38, 150] }, q: { sh: [76, 154], hip: [115, 147], f: [166, 138], a: [38, 150] }, hook: 32, floor: 1, polar: 1, roll: 1 },
+  "flag-tuck": { p: { sh: [74, 86], hip: [114, 83], f: [112, 107], a: [42, 63], b: [42, 109], kn: 1 }, q: { sh: [74, 85], hip: [114, 81], f: [112, 105], a: [42, 63], b: [42, 109] }, pole: 42, floor: 1, hold: 1 },
+  "human-flag": { p: { sh: [74, 86], hip: [114, 84], f: [166, 82], a: [42, 63], b: [42, 109] }, q: { sh: [74, 85], hip: [114, 82], f: [166, 78], a: [42, 63], b: [42, 109] }, pole: 42, floor: 1, hold: 1 },
+  "squat-box": { p: body(95, 106, 0, [133, 74], [95, 158]), q: body(72, 128, 26, [128, 96], [95, 158]), box: [44, 136, 38], floor: 1 },
+  "squat-slow": { p: body(95, 106, 0, [133, 74], [95, 158]), q: body(76, 134, 28, [130, 90], [95, 158]), floor: 1, s: 7 },
+  "squat-side": { p: body(100, 119, 0, [106, 88], [66, 158], { g: [134, 158], kn: 1, kg: -1 }), q: body(84, 136, 0, [90, 105], [66, 158], { g: [134, 158] }), floor: 1 },
+  "sissy-trx": { p: body(95, 106, 0, [133, 78], [95, 157], { toe: [105, 161] }), q: { f: [99, 149], toe: [106, 160], hip: [101, 118], sh: [73, 90], a: [111, 79] }, strap: [180, 6], floor: 1 },
+  "lunge-jump": { p: body(91, 137, 0, [98, 130], [120, 158], { g: [62, 155] }), q: body(91, 86, 0, [104, 56], [102, 135], { g: [82, 136] }), floor: 1, s: 2 },
+  "one-leg-box": { p: body(95, 106, 0, [133, 74], [95, 158], { g: [122, 148] }), q: body(72, 128, 28, [128, 98], [95, 158], { g: [122, 137] }), box: [44, 136, 38], floor: 1 },
+  "shrimp-easy": { p: body(95, 106, 0, [133, 78], [95, 158], { g: [70, 128] }), q: body(84, 132, 22, [134, 88], [95, 158], { g: [50, 146] }), strap: [180, 6], floor: 1 },
+  "shrimp": { p: body(95, 106, 0, [79, 103], [95, 158], { g: [78, 105], b: [133, 74] }), q: body(84, 134, 18, [66, 126], [95, 158], { g: [64, 128], b: [135, 92] }), floor: 1 },
+  "shrimp-two": { p: body(95, 106, 0, [79, 103], [95, 158], { g: [78, 105], b: [77, 101] }), q: body(84, 134, 18, [66, 126], [95, 158], { g: [64, 128], b: [64, 124] }), floor: 1 },
+  "hinge-two": { p: body(95, 107, 0, [98, 104], [95, 158]), q: body(82, 110, 76, [124, 139], [95, 158]), floor: 1 },
+  "hinge-trx": { p: body(95, 107, 0, [132, 82], [95, 158], { g: [90, 157] }), q: body(89, 108, 80, [166, 90], [95, 158], { g: [39, 98] }), strap: [180, 6], floor: 1 },
+  "side-leg": { p: { hip: [100, 156], sh: [60, 156], a: [86, 158], f: [152, 155], g: [152, 158] }, q: { hip: [100, 156], sh: [60, 156], a: [86, 158], f: [142, 126], g: [152, 158] }, floor: 1, polar: 1, low: 1 },
+  "bridge-march": { p: { sh: [62, 154], hip: [98, 136], f: [130, 158], a: [100, 161], g: [128, 158] }, q: { sh: [62, 154], hip: [98, 136], f: [130, 158], a: [100, 161], g: [124, 111] }, floor: 1, low: 1 },
+  "ham-press": { p: { sh: [48, 154], hip: [88, 154], f: [114, 130], a: [84, 161] }, q: { sh: [48, 154], hip: [85, 138], f: [114, 130], a: [84, 161] }, strap: [118, 6], strapTo: "f", floor: 1 },
+  "thrust-one": { p: { sh: [62, 122], hip: [92, 148], f: [126, 158], a: [38, 124], g: [138, 128] }, q: { sh: [62, 122], hip: [102, 123], f: [126, 158], a: [38, 124], g: [152, 108] }, box: [24, 129, 42], floor: 1 },
+  "ham-walk": { p: { sh: [62, 154], hip: [98, 136], f: [124, 158], a: [100, 161] }, q: { sh: [62, 154], hip: [101, 145], f: [150, 158], a: [100, 161] }, floor: 1, low: 1 },
+  "ham-slide": { p: { sh: [62, 154], hip: [97, 134], f: [118, 159], a: [100, 161] }, q: { sh: [62, 154], hip: [101, 146], f: [151, 159], a: [100, 161] }, floor: 1, low: 1, s: 5 },
+  "ham-one": { p: { sh: [48, 154], hip: [87, 145], f: [138, 135], a: [84, 161], g: [128, 114] }, q: { sh: [48, 154], hip: [85, 139], f: [112, 132], a: [84, 161], g: [122, 104] }, strap: [140, 6], strapTo: "f", floor: 1 },
+  "nordic-lower": { p: { hip: [80, 132], sh: [80, 92], f: [54, 158], a: [96, 112] }, m: { hip: [96, 138], sh: [121, 106], f: [54, 158], a: [138, 124] }, q: { hip: [105, 151], sh: [143, 139], f: [54, 158], a: [160, 158] }, hook: 54, floor: 1, s: 7, slow: 1 },
+  "nordic": { p: { hip: [80, 132], sh: [80, 92], f: [54, 158], a: [94, 104] }, m: { hip: [96, 138], sh: [121, 106], f: [54, 158], a: [136, 116] }, q: { hip: [105, 151], sh: [143, 139], f: [54, 158], a: [155, 151] }, hook: 54, floor: 1, s: 6 },
+  "calf-lean": { p: line(80, 157, 66, [148, 72], { toe: [90, 161] }), q: line(84, 147, 66, [148, 64], { toe: [90, 161] }), wall: 151, floor: 1 },
+  "calf-step-two": { p: body(96, 96, 0, [132, 72], [96, 147], { toe: [105, 141] }), q: body(99, 76, 0, [132, 60], [99, 127], { toe: [105, 141] }), box: [101, 145, 34], wall: 137, floor: 1 },
+  "calf-lower": { p: body(98, 95.1, 0, [131, 74], [98, 147], { toe: [105, 161], g: [97, 147] }), q: body(95, 105.1, 0, [131, 80], [95, 157], { toe: [105, 161], g: [76, 141] }), wall: 134, floor: 1, s: 5 },
+  "calf-hold": { p: body(98, 95.6, 0, [131, 74], [98, 147.5], { toe: [105, 161], g: [79, 131] }), q: body(98, 94.8, 0, [131, 74], [98, 146.5], { toe: [105, 161], g: [79, 131] }), wall: 134, floor: 1, hold: 1 },
+  "calf-pause": { p: body(96, 97, 0, [132, 72], [96, 148.5], { toe: [105, 141], g: [76, 130] }), q: body(99, 76, 0, [132, 60], [99, 127], { toe: [105, 141], g: [79, 110] }), box: [101, 145, 34], wall: 137, floor: 1, s: 7 },
+  "calf-squat": { p: body(78, 126, 20, [128, 100], [95, 157], { toe: [105, 161] }), q: body(78, 125, 20, [128, 99], [99, 147], { toe: [105, 161] }), floor: 1 },
+  "pogo-one": { p: body(96, 104, 0, [100, 98], [97, 155], { toe: [105, 161], g: [77, 139] }), q: body(96, 88, 0, [100, 82], [96, 140], { toe: [100, 150], g: [77, 123] }), floor: 1, s: 1.2 },
+  "shin-one": { p: { hip: [86, 109], sh: [82, 69], a: [88, 106], f: [112, 154], g: [98, 146], toe: [123, 161] }, q: { hip: [86, 109], sh: [82, 69], a: [88, 106], f: [112, 154], g: [98, 146], toe: [121, 145] }, wall: 74, floor: 1 }
 };
 
 const mix = (a, b, t) => a + (b - a) * t;
 const mix2 = (a, b, t) => [mix(a[0], b[0], t), mix(a[1], b[1], t)];
 // swing a limb around its joint instead of sliding its end in a straight line
-function swing(r1, a, r2, b, t) {
+function swing(r1, a, r2, b, t, at) {
   const A = Math.atan2(a[1] - r1[1], a[0] - r1[0]); let B = Math.atan2(b[1] - r2[1], b[0] - r2[0]);
   while (B - A > Math.PI) B -= 2 * Math.PI; while (A - B > Math.PI) B += 2 * Math.PI;
-  const l = mix(Math.hypot(a[0] - r1[0], a[1] - r1[1]), Math.hypot(b[0] - r2[0], b[1] - r2[1]), t), g = mix(A, B, t), r = mix2(r1, r2, t);
+  const l = mix(Math.hypot(a[0] - r1[0], a[1] - r1[1]), Math.hypot(b[0] - r2[0], b[1] - r2[1]), t), g = mix(A, B, t), r = at || mix2(r1, r2, t);
   return [r[0] + l * Math.cos(g), r[1] + l * Math.sin(g)];
 }
 // two equal bones from r toward e: returns the middle joint and the end
@@ -408,28 +726,39 @@ let thick = 1; // small drawings use heavier lines
 const path = (pts, w, c) => `<polyline points="${pts.map(p => p.map(n => n.toFixed(1)).join()).join(" ")}" fill="none" stroke="${c}" stroke-width="${w * thick}" stroke-linecap="round" stroke-linejoin="round"/>`;
 
 function drawFigure(id, t) {
-  const F = FIGURES[id], { p, q } = F, hip = mix2(p.hip, q.hip, t), sh = mix2(p.sh, q.sh, t);
-  const end = (k, root) => F.polar ? swing(p[root], p[k], q[root], q[k], t) : mix2(p[k], q[k], t);
-  const near = "#f6f4ea", far = "#8d9b92", prop = "#5b6d63", e = p.e || 1;
-  const [elbow, hand] = bend(sh, end("a", "sh"), 20, e), [knee, ankle] = bend(hip, end("f", "hip"), 26, p.kn || -1);
+  const F = FIGURES[id], p0 = F.p;
+  let { p, q } = F;
+  if (F.m) { [p, q] = t < .5 ? [F.p, F.m] : [F.m, F.q]; t = t < .5 ? t * 2 : t * 2 - 1; }
+  const sh = mix2(p.sh, q.sh, t), hip = F.roll ? swing(p.sh, p.hip, q.sh, q.hip, t) : mix2(p.hip, q.hip, t), now = { sh, hip };
+  const end = (k, root) => F.polar ? swing(p[root], p[k], q[root], q[k], t, now[root]) : mix2(p[k], q[k], t);
+  const la = mix(p.la || 20, q.la || 20, t), ll = mix(p.ll || 26, q.ll || 26, t);
+  const near = "#f6f4ea", far = "#8d9b92", prop = "#5b6d63", e = p0.e || 1;
+  const [elbow, hand] = bend(sh, end("a", "sh"), la, e), [knee, ankle] = bend(hip, end("f", "hip"), ll, p0.kn || -1);
   let s = "";
   if (F.floor) s += path([[4, 165], [196, 165]], 2, prop);
   if (F.wall) s += path([[F.wall, 20], [F.wall, 165]], 5, prop);
   if (F.box) s += `<rect x="${F.box[0]}" y="${F.box[1]}" width="${F.box[2]}" height="${164 - F.box[1]}" rx="4" fill="${prop}"/>`;
   if (F.bar) s += path([[62, F.bar > 1 ? F.bar : 16], [142, F.bar > 1 ? F.bar : 16]], 5, prop);
+  if (F.dips) s += path([[62, F.dips], [142, F.dips]], 5, prop) + path([[66, F.dips], [66, 165]], 4, prop) + path([[138, F.dips], [138, 165]], 4, prop);
+  if (F.pole) s += path([[F.pole, 8], [F.pole, 165]], 6, prop);
+  if (F.hook) s += path([[F.hook - 9, 163], [F.hook - 9, 147], [F.hook + 7, 147]], 5, prop);
   if (F.towel) s += path([[103, 16], [103, 52]], 5, "#ffd24a");
   let far1 = "";
-  let g = null;
-  if (p.b) { const [j, k] = bend(sh, end("b", "sh"), 20, e); far1 += path([sh, j, k], 7, far); }
-  if (p.g) { const [j, k] = bend(hip, end("g", "hip"), 26, -1); g = k; far1 += path([hip, j, k], 8, far); }
+  let g = null, h2 = null;
+  if (p.b) { const [j, k] = bend(sh, end("b", "sh"), la, e); h2 = k; far1 += path([sh, j, k], 7, far); }
+  if (p.g) { const [j, k] = bend(hip, end("g", "hip"), ll, p0.kg || p0.kn || -1); g = k; far1 += path([hip, j, k], 8, far); }
   s += far1;
   if (F.strap) { s += path([F.strap, F.strapTo === "g" ? g : F.strapTo === "f" ? ankle : hand], 2.5, "#ffd24a") + `<circle cx="${F.strap[0]}" cy="${F.strap[1]}" r="4" fill="#ffd24a"/>`; }
+  if (F.both) s += path([F.strap, F.strapTo ? ankle : h2], 2.5, "#ffd24a");
+  if (F.cloth) s += path([hand, h2], 5, "#ffd24a");
   const ux = (sh[0] - hip[0]) / 40, uy = (sh[1] - hip[1]) / 40;
   // feet: a fixed toe for calf raises, otherwise square to the shin
-  const sx = (ankle[0] - knee[0]) / 26, sy = (ankle[1] - knee[1]) / 26, way = p.left ? -1 : 1;
+  const sx = (ankle[0] - knee[0]) / ll, sy = (ankle[1] - knee[1]) / ll, way = p0.left ? -1 : 1;
   const toe = p.toe && q.toe ? mix2(p.toe, q.toe, t) : p.toe || [ankle[0] + 9 * way * sy + 2 * sx, ankle[1] - 9 * way * sx + 2 * sy];
-  s += path([hip, knee, ankle, toe], 8, near) + path([hip, sh], 12, near) + path([sh, [sh[0] + ux * 9, sh[1] + uy * 9]], 6, near);
-  s += `<circle cx="${(sh[0] + ux * 17).toFixed(1)}" cy="${(sh[1] + uy * 17).toFixed(1)}" r="9" fill="${near}"/>`;
+  s += path([hip, knee, ankle, toe], 8, near) + path([hip, sh], 12, near);
+  const head = p.head ? mix2(p.head, q.head, t) : [sh[0] + ux * 17, sh[1] + uy * 17];
+  s += path([sh, mix2(sh, head, .5)], 6, near);
+  s += `<circle cx="${head[0].toFixed(1)}" cy="${head[1].toFixed(1)}" r="9" fill="${near}"/>`;
   s += path([sh, elbow, hand], 9.5, "#0a100d") + path([sh, elbow, hand], 7, F.hold ? "#f6f4ea" : "#ffe9a6");
   return s;
 }
@@ -556,6 +885,18 @@ const missing = m => m.gear.filter(g => !state.gear[g]).map(g => DATA.gear[g].na
 /* The web. Each muscle is a region. Workout-track moves form its main path,
    and the rest slot into free spots near the move they grow from. Everything
    sits on a 3-column grid, nudged so it doesn't look like one. */
+/*LAYOUT*/const LAYOUT = { // made by tools/layout.js: move: [row, column]
+  "push-wall": [0,2], "push-raised": [1,1], "push-floor": [2,1], "push-feetup": [4,2], "push-trx": [5,1], "one-arm-push": [6,0], "bar-dip": [6,1], "push-knee": [1,2], "push-wide": [3,0], "push-slow": [2,2], "push-stagger": [3,1], "push-clap": [3,2], "push-archer": [4,0], "push-typewriter": [4,1], "one-arm-raised": [5,0], "trx-press": [0,1], "trx-fly": [0,0], "trx-one-press": [1,0], "push-trxfeet": [5,2], "trx-atomic": [6,2],
+  "pike": [1,1], "wall-hs": [4,0], "hspu": [4,2], "free-hs": [5,0], "lean-push": [3,2], "tuck-planche": [6,2], "y-raise": [0,0], "wall-slide": [0,2], "scap-push": [1,2], "pike-raised": [0,1], "trx-pike-push": [2,0], "pike-feetup": [2,1], "wall-walk": [3,0], "hs-tap": [5,1], "hspu-lower": [3,1], "free-hspu": [5,2], "hs-walk": [6,0], "one-arm-hs": [6,1], "lean-hold": [2,2], "frog": [4,1], "adv-planche": [7,2], "straddle-planche": [8,2], "planche": [9,2], "planche-push": [7,1], "t-raise": [1,0],
+  "triceps": [2,2], "push-close": [0,2], "push-narrow": [1,1], "tri-press": [4,1], "tri-tall": [1,2], "push-close-raised": [0,1], "tri-low": [3,2], "tri-one": [4,2], "tri-knee": [3,1], "tri-raised": [2,1], "dip-bench": [1,0], "dip-support": [2,0], "dip-lower": [3,0], "dip": [4,0],
+  "row-tall": [0,0], "row-lean": [1,1], "row-low": [3,2], "pull-lower": [5,2], "pull-up": [7,1], "scap-pull": [1,0], "prone-pull": [0,1], "face-pull": [2,2], "top-hold": [6,2], "l-pull": [9,0], "tuck-lever": [10,0], "front-lever": [14,0], "muscle-up": [10,1], "superman": [0,2], "back-bridge": [1,2], "arch-hang": [2,0], "row-wide": [2,1], "row-feetup": [3,1], "row-archer": [5,1], "row-one": [6,1], "pull-trx": [4,1], "pull-jump": [4,2], "pull-wide": [8,2], "pull-commando": [7,2], "pull-high": [8,1], "pull-archer": [9,2], "pull-typewriter": [10,2], "muscle-lower": [9,1], "adv-lever": [11,0], "one-leg-lever": [12,0], "straddle-lever": [13,0], "lever-row": [11,1], "german-hang": [4,0], "skin-cat-tuck": [3,0], "back-tuck": [5,0], "back-adv": [6,0], "back-straddle": [7,0], "back-lever": [8,0],
+  "curl-tall": [0,1], "curl-lean": [1,1], "chin-up": [3,2], "bent-hang": [3,1], "one-curl": [3,0], "curl-hammer": [1,2], "curl-slow": [1,0], "curl-hold": [2,1], "curl-low": [2,0], "chin-lower": [2,2], "chin-close": [4,2], "chin-slow": [4,1], "chin-archer": [5,2], "chin-one-lower": [6,2], "chin-one": [7,2],
+  "dead-hang": [1,1], "towel-hang": [4,2], "one-arm-hang": [3,1], "towel-pull": [5,2], "finger-push": [2,0], "wrist-rock": [0,0], "hang-assist": [0,2], "curl-reverse": [1,2], "towel-wring": [0,1], "wrist-push": [1,0], "finger-knee": [3,0], "finger-floor": [4,0], "hang-switch": [2,1], "towel-mix": [3,2], "finger-hang": [2,2], "towel-one": [4,1],
+  "dead-bug": [0,1], "plank": [4,0], "side-plank": [7,2], "knee-raise": [9,2], "leg-raise": [11,1], "leg-lift": [1,2], "climber": [1,0], "hollow": [2,2], "side-dip": [8,2], "trx-plank": [6,1], "fallout": [5,2], "trx-tuck": [7,1], "trx-pike": [8,1], "l-sit": [12,2], "toes-bar": [12,0], "plank-knee": [0,2], "bird-dog": [0,0], "reverse-crunch": [1,1], "side-knee": [2,0], "shoulder-tap": [4,1], "plank-long": [5,1], "plank-11": [4,2], "hollow-rock": [3,2], "v-up": [2,1], "trx-anti": [5,0], "trx-climber": [6,0], "trx-oblique": [8,0], "body-saw": [7,0], "fallout-low": [6,2], "side-star": [9,0], "copenhagen": [10,1], "knee-twist": [9,1], "hang-l": [12,1], "wipers": [13,0], "l-tuck": [10,2], "l-one": [11,2], "l-straddle": [13,2], "v-sit": [14,2], "dragon-tuck": [3,1], "dragon-flag": [3,0], "flag-tuck": [10,0], "human-flag": [11,0],
+  "wall-sit": [0,1], "squat-trx": [2,0], "split-squat": [3,1], "split-trx": [4,1], "one-leg": [5,1], "squat-body": [0,2], "lunge": [3,2], "jump-squat": [1,2], "step-up": [4,2], "one-wall-sit": [1,0], "pistol": [7,1], "squat-box": [0,0], "squat-slow": [2,1], "squat-side": [1,1], "sissy-trx": [3,0], "lunge-jump": [2,2], "one-leg-box": [6,1], "shrimp-easy": [4,0], "shrimp": [5,0], "shrimp-two": [6,0],
+  "glute-bridge": [0,1], "one-bridge": [0,0], "ham-curl": [3,0], "hinge": [3,2], "hinge-two": [1,2], "hinge-trx": [2,2], "side-leg": [0,2], "bridge-march": [1,1], "ham-press": [2,0], "thrust-one": [1,0], "ham-walk": [2,1], "ham-slide": [3,1], "ham-one": [4,0], "nordic-lower": [4,1], "nordic": [5,2],
+  "calf-two": [0,1], "calf-slow": [1,1], "calf-one": [3,2], "calf-one-slow": [4,1], "bent-calf": [2,1], "shin-raise": [0,0], "pogo": [2,0], "step-calf": [5,1], "calf-lean": [0,2], "calf-step-two": [1,2], "calf-lower": [2,2], "calf-hold": [4,2], "calf-pause": [6,1], "calf-squat": [3,1], "pogo-one": [3,0], "shin-one": [1,0]
+};
 const WHERE = {}, WEB = {}; // WHERE[move] = { branch and level (0 if not in a track), from: its parent in the same region }
 {
   const ROW = 140, X = [63, 187, 312], wave = [1, 0, 1, 2, 1], up = {};
@@ -572,8 +913,7 @@ const WHERE = {}, WEB = {}; // WHERE[move] = { branch and level (0 if not in a t
   for (const mus in DATA.muscles) {
     const ids = Object.keys(WHERE).filter(m => DATA.moves[m].muscle === mus), cell = {}, spot = {};
     const put = (m, r, c) => { cell[r + "," + c] = m; spot[m] = [r, c]; };
-    ids.filter(m => WHERE[m].level).sort((a, b) => WHERE[a].level - WHERE[b].level).forEach((m, i) => put(m, i, wave[i % 5]));
-    ids.filter(m => DATA.moves[m].spot && !spot[m] && !cell[DATA.moves[m].spot.join()]).forEach(m => put(m, ...DATA.moves[m].spot));
+    ids.filter(m => LAYOUT[m]).forEach(m => { if (!cell[LAYOUT[m].join()]) put(m, ...LAYOUT[m]); });
     let left = ids.filter(m => !spot[m]);
     while (left.length) {
       const m = left.find(m => !WHERE[m].from || spot[WHERE[m].from]) || left[0]; // parents first
