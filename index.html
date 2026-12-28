@@ -110,6 +110,7 @@ dialog::backdrop{background:#000b}
 .past{border-top:1px solid #2c3a33}.past summary{min-height:64px;padding:10px 0;cursor:pointer}.past summary b{font:800 21px/1.1 var(--head)}.past summary span{display:block;padding-left:18px}
 .medals{list-style:none;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:20px 12px}.medals li{text-align:center}.medals .medal{width:92px;height:101px}.medals b,.medals span{display:block;line-height:1.2}.medals b{font:800 19px/1.15 var(--head);margin:6px 0 4px}.medals .todo b{color:var(--soft)}
 .goal{background:var(--panel);border-radius:16px;padding:14px 16px;margin-top:16px}.goal .bar{height:14px;border-radius:7px;background:#0d1411;margin:12px 0 6px;overflow:hidden}.goal .bar i{display:block;height:100%;background:var(--c)}.gear span span{display:block;font-size:14px;font-weight:400;line-height:1.3}.gear[data-short]{text-align:left;gap:12px;padding:12px 16px}.gear i{flex:none}
+.more summary{min-height:44px;display:flex;align-items:center;text-decoration:underline;cursor:pointer}
 .beat{height:20px;border-radius:10px;background:#0d1411;overflow:hidden;margin:8px 0 12px}.beat i{display:block;height:100%;background:var(--go);width:0}.pair button:disabled{opacity:.4}
 .live{font-size:30px}.where{display:flex;justify-content:space-between;align-items:center;min-height:46px;margin-top:8px}.where button{min-height:46px;padding:0 18px;border-radius:12px;background:#6b2620;font-weight:700}
 .figure{display:block;width:100%;padding:0}.figure .stage{max-height:18dvh;margin:10px 0}
@@ -376,6 +377,17 @@ const DATA = {
   band: { sets: 2,
     help: "pull-up chin-up dip bar-dip l-pull pistol nordic-lower muscle-up tuck-lever front-lever", // the band takes some of your weight
     resist: "push-floor push-feetup push-narrow squat-body split-squat glute-bridge one-bridge calf-two calf-one" }, // the band adds load
+  // Falling short of a set. "big" is the share of the plan under which the easier move is offered for the sets
+  // left; any other miss lowers the next set to what you got and adds "rest" seconds.
+  // finish: the easier version that finishes the set, first one you can do. Others use the move before them.
+  miss: { big: 0.5, rest: 30, finish: {
+    "push-floor": "push-knee", "push-feetup": "push-knee", "push-trx": "push-knee", "push-wide": "push-knee", "push-slow": "push-knee", "push-stagger": "push-knee", "push-narrow": "push-knee", "push-trxfeet": "push-knee",
+    "pull-lower": "row-lean", "pull-up": "pull-lower row-lean", "pull-wide": "pull-lower row-lean", "chin-up": "chin-lower row-lean", "chin-lower": "row-lean", "chin-close": "chin-lower row-lean",
+    "squat-trx": "squat-box", "split-trx": "split-squat", "one-leg": "split-squat", plank: "plank-knee", "side-plank": "side-knee", "calf-one": "calf-two", "calf-one-slow": "calf-two" } },
+  // Max tests go to failure, except these, where failing means a fall or a bad position. They stop one short.
+  noFail: "wall-hs free-hs hs-tap hs-walk hspu hspu-lower free-hspu one-arm-hs wall-walk frog lean-push lean-hold tuck-planche adv-planche straddle-planche planche planche-push muscle-up muscle-lower bar-dip dip dip-support german-hang skin-cat-tuck back-tuck back-adv back-straddle back-lever tuck-lever adv-lever one-leg-lever straddle-lever front-lever flag-tuck human-flag dragon-tuck dragon-flag nordic nordic-lower pistol shrimp shrimp-two",
+  // "Helps unlock" shows 3, easy to hard. These replace the automatic pick. next: a step up that isn't locked
+  showcase: { "push-floor": "push-clap bar-dip one-arm-push" }, next: { "push-knee": "push-floor" },
   // Monthly goal: a realistic month is best x gain, or at least best + least
   goal: { days: 30, gain: 1.25, least: {reps: 2, volume: 4, heavy: 1, feat: 1, hold: 5, grip: 5, skill: 3, lever: 1}, weeklySets: 20, longest: 55,
     work: [ // takes turns. share is of your best single set
@@ -1095,7 +1107,7 @@ const obj = x => x && typeof x === "object" && !Array.isArray(x) ? x : {};
 function fresh() { return { v: VERSION, since: new Date().toISOString(), opens: 0, gear: {}, branches: {}, bests: {}, rest: 60, hurt: {}, day: null, sessions: [], weights: [], load: {}, fights: [], backup: "", badges: {}, goal: null, goals: [], short: false, fast: {}, skipMax: "", skipEasy: "", seenMax: "" }; }
 const goodWeight = n => typeof n === "number" && n >= 50 && n <= 700;
 const tidyGoal = g => { g = obj(g); return DATA.moves[g.id] && [1, 3, 5].includes(g.sets) && Number.isInteger(g.n) && g.n > 0 && g.n < 1000 && !isNaN(Date.parse(g.start)) && !isNaN(Date.parse(g.end)) ? { id: g.id, sets: g.sets, n: g.n, from: Number.isInteger(g.from) && g.from >= 0 ? g.from : 0, start: g.start, end: g.end, done: isNaN(Date.parse(g.done)) ? "" : g.done } : null; };
-const flags = x => ({ ...(Number.isInteger(x.aim) && x.aim > 0 ? { aim: x.aim } : {}), ...(x.lite === true ? { lite: true } : {}), ...(x.vary === true ? { vary: true } : {}), ...(x.goal === true ? { goal: true } : {}), ...(DATA.pace[x.pace] ? { pace: x.pace } : {}), ...(x.test === true ? { test: true } : {}), ...(x.band === true ? { band: true } : {}), ...(x.easy === true ? { easy: true } : {}), ...(x.paced === true ? { paced: true } : {}), ...(x.quick === true ? { quick: true } : {}), ...(Number.isInteger(x.rest) && x.rest >= 15 && x.rest <= 300 ? { rest: x.rest } : {}) });
+const flags = x => ({ ...(Number.isInteger(x.aim) && x.aim > 0 ? { aim: x.aim } : {}), ...(x.lite === true ? { lite: true } : {}), ...(x.vary === true ? { vary: true } : {}), ...(x.goal === true ? { goal: true } : {}), ...(DATA.pace[x.pace] ? { pace: x.pace } : {}), ...(x.test === true ? { test: true } : {}), ...(x.band === true ? { band: true } : {}), ...(x.drop === true ? { drop: true } : {}), ...(Number.isInteger(x.next) && x.next > 0 && x.next < 1000 ? { next: x.next } : {}), ...(DATA.moves[x.with] && Array.isArray(x.plus) ? { with: x.with, plus: Array.from(x.plus, n => Number.isInteger(n) && n > 0 && n < 1000 ? n : 0).slice(0, 9) } : {}), ...(x.easy === true ? { easy: true } : {}), ...(x.paced === true ? { paced: true } : {}), ...(x.quick === true ? { quick: true } : {}), ...(Number.isInteger(x.rest) && x.rest >= 15 && x.rest <= 300 ? { rest: x.rest } : {}) });
 // one move inside a workout, or null if it makes no sense
 function tidyItem(x) {
   x = obj(x); if (!DATA.branches[x.track] || !DATA.moves[x.for] || x.id !== null && !DATA.moves[x.id]) return null;
@@ -1383,7 +1395,7 @@ function readable() {
     levels: Object.entries(DATA.branches).map(([id, b]) => ({ track: b.name, level: state.branches[id].level, of: b.levels.length, moves: state.branches[id].level ? b.levels[state.branches[id].level - 1].map(nm) : [], sessionsAtTarget: hitsOf(id) })),
     ranks: Object.entries(state.bests).filter(([id]) => rankOf(id)).map(([id, b]) => ({ move: nm(id), muscle: DATA.muscles[DATA.moves[id].muscle].name, rank: rankName(rankOf(id)), bestSet: bestSet(id), bestInAll3Sets: b.three || null, unit: U(id) })),
     explosiveBests: Object.entries(state.fast).map(([id, n]) => ({ move: nm(id), reps: n })),
-    workouts: state.sessions.map(x => ({ start: on(x.start), end: on(x.end), bodyWeightLb: x.lb || null, estimatedLoadLb: Math.round(loadOf(x)) || null, ...(x.max ? { maxDay: x.max } : {}), ...(x.easy ? { easyWeek: true } : {}), moves: x.items.map(it => ({ track: DATA.branches[it.track].name, level: it.level, move: nm(it.id || it.for), ...(it.id !== it.for ? { plannedMove: nm(it.for) } : {}), sets: it.sets, plannedSets: it.left, unit: U(it.id || it.for), ...(it.sets.length ? {} : { skipped: true }), ...(it.hurt ? { stoppedForPain: true } : {}), ...(it.lite ? { lighterAfterMuayThai: true } : {}), ...(it.vary ? { sideSkillForVariety: true } : {}), ...(it.goal ? { towardMonthlyGoal: true } : {}), ...(it.test ? { maxTest: true } : {}), ...(it.easy ? { light: true } : {}), ...(it.band ? { extraSetsWithBand: true } : {}), ...(it.pace ? { pace: DATA.pace[it.pace].name.toLowerCase() } : {}), ...(it.paced ? { usedPacer: true } : {}), ...(it.quick ? { rushed: true } : {}) })) })),
+    workouts: state.sessions.map(x => ({ start: on(x.start), end: on(x.end), bodyWeightLb: x.lb || null, estimatedLoadLb: Math.round(loadOf(x)) || null, ...(x.max ? { maxDay: x.max } : {}), ...(x.easy ? { easyWeek: true } : {}), moves: x.items.map(it => ({ track: DATA.branches[it.track].name, level: it.level, move: nm(it.id || it.for), ...(it.id !== it.for ? { plannedMove: nm(it.for) } : {}), sets: it.sets, plannedSets: it.left, unit: U(it.id || it.for), ...(it.sets.length ? {} : { skipped: true }), ...(it.hurt ? { stoppedForPain: true } : {}), ...(it.lite ? { lighterAfterMuayThai: true } : {}), ...(it.vary ? { sideSkillForVariety: true } : {}), ...(it.goal ? { towardMonthlyGoal: true } : {}), ...(it.test ? { maxTest: true, ...(toFail(it.id) ? { toFailure: true } : {}) } : {}), ...(it.drop ? { switchedToEasier: true } : {}), ...((it.plus || []).some(Boolean) ? { easierFinish: { move: nm(it.with), perSet: it.plus } } : {}), ...(it.easy ? { light: true } : {}), ...(it.band ? { extraSetsWithBand: true } : {}), ...(it.pace ? { pace: DATA.pace[it.pace].name.toLowerCase() } : {}), ...(it.paced ? { usedPacer: true } : {}), ...(it.quick ? { rushed: true } : {}) })) })),
     weighIns: state.weights.map(x => ({ date: on(x.on), lb: x.lb })),
     monthlyGoals: [...state.goals, ...(state.goal ? [state.goal] : [])].map(g => ({ move: nm(g.id), target: goalText(g), from: on(g.start), to: on(g.end), reached: g.done ? on(g.done) : null, bestSoFar: goalBest(g) })),
     muayThai: state.fights.map(on),
@@ -1444,11 +1456,14 @@ let open = null; // what the sheet is showing: { id, sets, n }, where id is a mo
 const easier = id => WHERE[id].from;
 const harder = id => { const kids = Object.keys(WHERE).filter(m => WHERE[m].from === id); return kids.find(m => WHERE[m].level) || kids[0] || ""; };
 function needsList(id) {
-  const q = reqs(id), opens = Object.keys(DATA.moves).flatMap(m => reqs(m).filter(x => x.move === id).map(x => ({ m, x })));
+  const q = reqs(id), opens = Object.keys(DATA.moves).map(m => ({ m, x: reqs(m).filter(x => x.move === id) })).filter(o => o.x.length).sort((a, b) => diffOf[a.m] - diffOf[b.m]);
+  const openText = ({ m, x }) => `${DATA.moves[m].name} (${x.map(y => y.fast ? y.n + " explosive reps" : unit(id, y.n)).join(" and ")})`, own = words(DATA.showcase[id]);
+  const few = opens.length <= 3 ? opens : own.length ? own.map(m => opens.find(o => o.m === m)).filter(Boolean) : [opens[0], opens[Math.floor(opens.length / 2)], opens[opens.length - 1]];
   return (q.length ? `<h3 style="margin-top:18px">${locked(id) ? `Locked: ${q.filter(n => n.met).length} of ${q.length} requirements met` : "Unlocked"}</h3>
     <p class="soft">${locked(id) ? "Meet all of these to unlock it. Best single set, strict reps only, no kipping." : "What it builds on:"}</p>
     <ul class="req">${q.map(n => { const m = DATA.moves[n.move], mus = DATA.muscles[m.muscle]; return `<li><button data-open="${n.move}" class="${n.met ? "met" : ""}" style="--c:${mus.color}"><i>${n.met ? "&#10003;" : ""}</i><span><b>${m.name}: ${n.fast ? n.n + " explosive reps" : unit(n.move, n.n)}</b><span class="soft">${mus.name}. ${n.met ? "Done, your best is" : n.best ? "Not yet, your best is" : "Not yet, nothing logged"}${n.best ? " " + unit(n.move, n.best) : ""}</span></span></button></li>`; }).join("")}</ul>` : "") +
-    (opens.length ? `<p class="soft">Helps unlock: ${opens.map(({ m, x }) => `${DATA.moves[m].name} (${x.fast ? x.n + " explosive reps" : unit(id, x.n)})`).join(", ")}.</p>` : "");
+    (opens.length ? `<p class="soft">Helps unlock: ${few.map(openText).join(", ")}.</p>${few.length < opens.length ? `<details class="more"><summary>Show all ${opens.length}</summary><p class="soft">${opens.map(openText).join(", ")}.</p></details>` : ""}` : "") +
+    (DATA.next[id] ? `<p class="soft">Leads to: ${DATA.moves[DATA.next[id]].name}.</p>` : "");
 }
 function showSheet(keep) {
   const mid = open.id, { branch: id, level } = WHERE[mid], b = DATA.branches[id], st = state.branches[id] || {}, ids = level ? b.levels[level - 1] : [mid], m = DATA.moves[mid], gone = missing(m);
@@ -1540,8 +1555,9 @@ function gentler(id, taken = []) { // the nearest easier move in the same part o
 }
 // what to do for a planned move today, given gear and pain
 const today = id => hurts(id) ? gentler(id) : missing(DATA.moves[id]).length ? (DATA.moves[id].swap || []).find(fits) || null : id;
-function whyNot(planned, id) { // why a move is swapped or skipped
+function whyNot(planned, id, it) { // why a move is swapped or skipped
   const why = hurts(planned) ? "hurt today" : missing(DATA.moves[planned]).length ? `needs ${missing(DATA.moves[planned]).join(" and ")}` : "is stopped for today";
+  if (it && it.drop) return `Easier version of ${DATA.moves[planned].name} for the rest of today.`;
   return id ? `Stands in for ${DATA.moves[planned].name}, which ${why}.` : `Skipped. ${DATA.moves[planned].name} ${why}, and there's no safe swap for it.`;
 }
 function fastFromToday(id) {
@@ -1916,6 +1932,28 @@ function replan() { // gear or a level changed mid-workout: redo only the tracks
   const same = D.items.findIndex(x => here && x.for === here.for && (x === here || !here.sets.length));
   D.at = same >= 0 ? same : Math.min(D.at, D.items.length); cur = null;
 }
+/* Falling short: finish the set with an easier version, then adjust what's left.
+   Only the real reps count. The easier ones are kept beside them in plus. */
+let miss = null; // { at, set, want, step: "finish" or "next" } while the panel asks
+const finisher = id => { const h = isHold(DATA.moves[id]), ok = m => m && m !== id && fits(m) && isHold(DATA.moves[m]) === h; return words(DATA.miss.finish[id]).find(ok) || (ok(gentler(id)) ? gentler(id) : null); };
+const setAim = it => it.next || it.aim || aim(it.id);
+const canMiss = it => it.id && it.aim && !it.test && !it.easy && !it.band && it.pace !== "fast";
+const isBig = (n, want) => n < want * DATA.miss.big;
+function missed(step) { // the panel's next question, or null when there's nothing left to ask
+  const it = state.day.items[state.day.at], alt = finisher(it.id), left = it.left - it.sets.length;
+  if (step === "finish" && alt) return { ...miss, step };
+  return alt && left > 0 && miss.big ? { ...miss, step: "next" } : null;
+}
+function endMiss(next) { miss = next; const it = state.day.items[state.day.at]; if (!miss) { if (it && it.sets.length >= it.left) advance(); else cur = null; } }
+function easeOff() { // the easier move takes the sets that are left
+  const D = state.day, it = D.items[D.at], alt = finisher(it.id), left = it.left - it.sets.length; if (!alt || left < 1) return;
+  const { next, plus, with: w, quick, paced: p, pace, ...rest } = it, to = steady({ ...rest, id: alt, sets: [], left, aim: aim(alt), drop: true });
+  if (it.sets.length) { it.left = it.sets.length; D.items.splice(++D.at, 0, to); } else D.items[D.at] = to;
+  miss = null; cur = null;
+}
+const missDock = it => { const alt = DATA.moves[finisher(it.id)].name, got = it.sets[miss.set] || 0, gap = miss.want - got, left = it.left - it.sets.length;
+  return miss.step === "finish" ? `<p><strong>${got} of ${miss.want}.</strong> Finish with an easier move, ${alt}?</p><div class="count" data-hold="${isHold(DATA.moves[it.id]) ? 1 : 0}"><button data-add="-1" aria-label="Less">&minus;</button><label><input id="plusn" type="number" inputmode="numeric" min="1" max="999" value="${gap}"><span class="soft">easier ${isHold(DATA.moves[it.id]) ? "seconds" : "reps"}</span></label><button data-add="1" aria-label="More">+</button></div><div class="pair" style="margin:0"><button class="log1" data-live="nofinish">No, rest</button><button class="log1 go" data-live="finished">Did them</button></div>`
+    : `<p><strong>That one was tough.</strong> Do the last ${left === 1 ? "set" : left + " sets"} as ${alt}?</p><div class="pair" style="margin:0"><button class="log1" data-live="keepon">Keep going</button><button class="log1 go" data-live="easeoff">Switch</button></div>`; };
 let cur = null;   // what the log panel shows: { at, set, n }
 let holdT0 = 0;   // when a hold starts counting, 0 when not timing
 let saved = "";   // message after finishing
@@ -1923,17 +1961,20 @@ function look() {
   const D = state.day, it = D.items[D.at];
   if (!it) return null;
   if (!cur || cur.at !== D.at) cur = { at: D.at, set: it.sets.length, n: 0 };
-  if (!cur.n) { const l = it.id && lastTime(it.id, it.pace === "fast", !!it.band); cur.n = it.sets[cur.set] || l && l.sets[cur.set] || it.sets[cur.set - 1] || (it.id ? it.aim || aim(it.id) : 1); }
+  if (!cur.n) { const l = it.id && lastTime(it.id, it.pace === "fast", !!it.band); cur.n = it.sets[cur.set] || it.next || l && l.sets[cur.set] || it.sets[cur.set - 1] || (it.id ? it.aim || aim(it.id) : 1); }
   return it;
 }
 const restRow = () => `<div class="rest-set"><span>Rest between sets</span><button data-rest="-15" aria-label="Less rest">&minus;</button><b>${mmss(state.rest)}</b><button data-rest="15" aria-label="More rest">+</button></div>`;
-const summary = s => `<ul class="swaps">${s.items.map(it => `<li><b>${DATA.moves[it.id || it.for].name}</b><span>${it.sets.length ? setsText(it.id, it.sets) + (it.pace && it.pace !== "standard" ? `, ${DATA.pace[it.pace].name.toLowerCase()}` : "") + (it.band ? ", with a band" : "") : "Skipped"}</span>${it.hurt ? `<span class="soft">Stopped because it hurt</span>` : ""}</li>`).join("")}</ul>`;
+const plusText = it => { const n = (it.plus || []).reduce((a, b) => a + b, 0); return n ? `, plus ${unit(it.with, n)} of ${DATA.moves[it.with].name}` : ""; };
+const summary = s => `<ul class="swaps">${s.items.map(it => `<li><b>${DATA.moves[it.id || it.for].name}</b><span>${it.sets.length ? setsText(it.id, it.sets) + plusText(it) + (it.pace && it.pace !== "standard" ? `, ${DATA.pace[it.pace].name.toLowerCase()}` : "") + (it.band ? ", with a band" : "") : "Skipped"}</span>${it.hurt ? `<span class="soft">Stopped because it hurt</span>` : ""}</li>`).join("")}</ul>`;
 
 /* The day's grouping: one level from every track, so every session is full body */
 const planMins = day => (day.some(x => x.test) ? DATA.max.warm : 0) + Math.round(day.reduce((n, x) => { // rough: 3 seconds a rep, both sides, plus rest and getting set
   if (!x.id) return n; const M = DATA.moves[x.id], a = x.aim || aim(x.id);
   return n + x.left * ((isHold(M) ? a : a * cycle(x)) * (M.side ? 2 : 1) + (x.rest || state.rest) + 15); }, 0) / 60);
-const testText = x => x.left > 2 ? `${x.left} x ${x.aim}, your goal` : `All out${x.left > 1 ? `, ${x.left} tries` : ""}. ${bestSet(x.id) ? `Beat ${unit(x.id, bestSet(x.id))}` : "Set your first mark"}`;
+const toFail = id => !words(DATA.noFail).includes(id);
+const failText = id => toFail(id) ? `go to failure. Stop when you can't ${isHold(DATA.moves[id]) ? "hold it cleanly" : "do another clean rep"}` : "stop just short of failure, before you'd fall or lose the position";
+const testText = x => x.left > 2 ? `${x.left} x ${x.aim}, your goal${toFail(x.id) ? ", last set to failure" : ""}` : `${toFail(x.id) ? "To failure" : "All out, stop just short"}${x.left > 1 ? `, ${x.left} tries` : ""}. ${bestSet(x.id) ? `Beat ${unit(x.id, bestSet(x.id))}` : "Set your first mark"}`;
 function planRow(x) {
   const k = x.id || x.for, l = x.id && lastTime(x.id, x.pace === "fast"), M = DATA.moves[k];
   return `<li><button data-open="${k}">${svg("pic", drawFigure(k, FIGURES[k].slow ? .2 : 1), view(k))}<span><b>${M.name}</b><span>${x.test ? testText(x) : x.id ? `${x.left} x ${x.aim || aim(k)} ${isHold(M) ? "sec" : "reps"}${M.side ? " each side" : ""}${x.pace && x.pace !== "standard" ? `, ${DATA.pace[x.pace].name.toLowerCase()}` : ""}` : "Skipped today"}</span><span class="soft">${x.id !== x.for ? whyNot(x.for, x.id) : `${x.vary ? "Side skill for variety. " : ""}${l ? `Last time: ${setsText(k, l.sets)}` : muscles(k)}`}</span></span></button></li>`;
@@ -1954,7 +1995,7 @@ function drawWorkout() {
     if (!st.level) return `<h2 class="track">${b.name}</h2><p class="soft">No level yet, so it's left out of your workout.</p><button class="big quiet" data-test="${id}">Find my ${b.name} level</button>`;
     return `<h2 class="track">${b.name} <span class="soft">level ${st.level}, ${stageText(id)}</span></h2>${tooTough(id) ? `<div class="note"><p><strong>${b.name} has been tough ${DATA.rules.toughInARow} sessions running.</strong> Want to step back to ${nameOf(b.levels[st.level - 2])} for a while? Your ranks stay.</p><div class="pair"><button data-stay="${id}">Stay here</button><button class="go" data-back="${id}" data-level="${st.level - 1}" data-sure="1">Go to level ${st.level - 1}</button></div></div>` : ""}${stallNote(id)}<ul class="rows" style="margin-top:6px">` + (day.filter(x => x.track === id && !x.goal && !x.test && x.pace !== "fast").map(planRow).join("") || `<li class="soft">${day.some(x => x.track === id && x.test) ? "Today's max test takes" : day.some(x => x.track === id && x.pace === "fast") ? "Explosive work takes" : "Goal work takes"} its place today.</li>`) + `</ul>${stage(id).open && !isTop(id) ? `<button class="big quiet" data-up="${id}">Move up to ${nameOf(b.levels[st.level])} now</button>` : ""}<button class="text" data-test="${id}">Retake the ${b.name} placement test</button>`;
   });
-  $("workout").innerHTML = switcher() + `<h1>Full-body workout</h1>${saved ? `<div class="note" role="status">${saved}</div>` : ""}${ready ? maxResults() : ""}${kind.max || kind.easy ? `<p>About ${planMins(day)} minutes.</p>` : `<p><strong>${dayType().name}.</strong> ${dayType().say} About ${planMins(day)} minutes.</p>`}${ready ? weekCard() : ""}${backupDue() ? `<div class="note"><p><strong>Time for a backup.</strong> ${state.backup ? `Your last one was ${shortDay(state.backup)}.` : "You haven't made one yet."}</p><button class="big quiet" data-gotobackup="1">Go to backup</button></div>` : ""}${ready && !kind.max && !kind.easy ? fightNote() : ""}${ready ? `<button class="big" data-live="start">Start workout</button>` : ""}${restRow()}${ready ? goalCard() + (state.goal && !state.goal.done && !goalOver() ? `<button class="gear" role="switch" data-short="1" aria-checked="${state.short}"><span>Keep workouts short<span class="soft">Goal work every other session, in place of that area's normal move</span></span><i></i></button>` : "") : ""}${day.some(x => x.test) ? `<h2 class="track">Max tests</h2><ul class="rows" style="margin-top:6px">${day.filter(x => x.test).map(planRow).join("")}</ul>` : ""}${day.some(x => x.pace === "fast" && !x.goal) ? `<h2 class="track">Speed work</h2><ul class="rows" style="margin-top:6px">${day.filter(x => x.pace === "fast" && !x.goal).map(planRow).join("")}</ul>` : ""}${day.some(x => x.goal) ? `<h2 class="track">Goal work</h2><ul class="rows" style="margin-top:6px">${day.filter(x => x.goal).map(planRow).join("")}</ul>` : ""}` + rows.join("") +
+  $("workout").innerHTML = switcher() + `<h1>Full-body workout</h1>${saved ? `<div class="note" role="status">${saved}</div>` : ""}${ready ? maxResults() : ""}${kind.max || kind.easy ? `<p>About ${planMins(day)} minutes.</p>` : `<p><strong>${dayType().name}.</strong> ${dayType().say} Stop a rep or so short of failure; max week is for that. About ${planMins(day)} minutes.</p>`}${ready ? weekCard() : ""}${backupDue() ? `<div class="note"><p><strong>Time for a backup.</strong> ${state.backup ? `Your last one was ${shortDay(state.backup)}.` : "You haven't made one yet."}</p><button class="big quiet" data-gotobackup="1">Go to backup</button></div>` : ""}${ready && !kind.max && !kind.easy ? fightNote() : ""}${ready ? `<button class="big" data-live="start">Start workout</button>` : ""}${restRow()}${ready ? goalCard() + (state.goal && !state.goal.done && !goalOver() ? `<button class="gear" role="switch" data-short="1" aria-checked="${state.short}"><span>Keep workouts short<span class="soft">Goal work every other session, in place of that area's normal move</span></span><i></i></button>` : "") : ""}${day.some(x => x.test) ? `<h2 class="track">Max tests</h2><ul class="rows" style="margin-top:6px">${day.filter(x => x.test).map(planRow).join("")}</ul>` : ""}${day.some(x => x.pace === "fast" && !x.goal) ? `<h2 class="track">Speed work</h2><ul class="rows" style="margin-top:6px">${day.filter(x => x.pace === "fast" && !x.goal).map(planRow).join("")}</ul>` : ""}${day.some(x => x.goal) ? `<h2 class="track">Goal work</h2><ul class="rows" style="margin-top:6px">${day.filter(x => x.goal).map(planRow).join("")}</ul>` : ""}` + rows.join("") +
     (past ? `<h2 class="track">Last workout</h2><p class="soft">${shortDay(past.start)}, about ${mins(past)} min</p>${summary(past)}${loadOf(past) ? `<p>About <strong>${lbs(loadOf(past))}</strong> moved in push-ups, pull-ups and dips. <span class="soft">That's an estimate.</span></p>` : ""}` : "");
 }
 const mainFor = it => { const ms = DATA.branches[it.track].levels[it.level - 1], used = state.day.items.map(x => x.for); return ms.find(m => !used.includes(m)) || ms[0]; };
@@ -1973,15 +2014,17 @@ function drawLive() {
   }
   const id = it.id || it.for, M = DATA.moves[id], sore = it.id && hurts(it.id), l = it.id && lastTime(it.id, it.pace === "fast", !!it.band), alt = sore && gentler(it.id, D.items.map(x => x.id)), more = cur.set < it.left;
   $("workout").innerHTML = `${steps}<div class="where"><span class="soft">${it.band ? (bandKind(it.id) === "resist" ? "Extra sets, band adding load" : "Extra sets, band helping") : it.test ? "Max test" : it.easy ? `${DATA.branches[it.track].name}, light today` : it.goal ? "Toward your goal" : it.pace === "fast" ? "Speed work" : it.vary ? `${DATA.branches[it.track].name}, for variety` : `${DATA.branches[it.track].name} level ${it.level}`}</span>${it.id && !sore ? `<button data-live="hurt">This hurts</button>` : ""}</div><h1 class="live">${M.name}</h1>
-    ${it.id !== it.for ? `<p class="soft">${whyNot(it.for, it.id)}</p>` : ""}` +
+    ${it.id !== it.for ? `<p class="soft">${whyNot(it.for, it.id, it)}</p>` : ""}` +
     (sore ? `<div class="note" role="status"><p><strong>Stopped for today.</strong> ${it.sets.length ? "The sets you did are saved. " : ""}${M.name} comes back tomorrow.</p>
         ${alt ? `<p>Easier option: <strong>${DATA.moves[alt].name}</strong>. Leave it too if it hurts.</p><button class="big" data-live="swap">Do ${DATA.moves[alt].name}</button>` : "<p>There's no easier version you can do today, so skip this one.</p>"}
         <button class="text" data-live="unhurt">Tapped by mistake? Undo</button></div>`
-    : !it.id ? "" : `<div class="sets">${Array.from({ length: it.left }, (_, i) => `<button data-set="${i}" ${i > it.sets.length ? "disabled" : ""} aria-pressed="${i === cur.set}" class="${it.sets[i] ? "got" : ""}"><span>Set ${i + 1}</span><b>${it.sets[i] || "&ndash;"}</b></button>`).join("")}</div>
-      ${it.test && !it.sets.length ? `<p class="soft">Warm up first: an easy set of ${gentler(it.id, []) ? DATA.moves[gentler(it.id, [])].name : "something gentler"}, then ${isHold(M) ? "10 seconds" : "5 reps"} of this, then rest 2 minutes. Stop when your form breaks.</p>` : ""}${paceRow(it)}<div class="facts"><div><span class="soft">Target</span><b>${it.test && it.left < 3 ? "All out" : `${it.left} x ${it.aim || aim(id)}${isHold(M) ? " sec" : ""}`}</b>${M.side ? `<span class="soft">each side, log the weaker</span>` : ""}</div><div><span class="soft">Last time</span><b>${l ? l.sets.join(", ") : "None yet"}</b>${l ? `<span class="soft">${shortDay(l.on)}</span>` : ""}</div></div>
+    : !it.id ? "" : `<div class="sets">${Array.from({ length: it.left }, (_, i) => `<button data-set="${i}" ${i > it.sets.length ? "disabled" : ""} aria-pressed="${i === cur.set}" class="${it.sets[i] ? "got" : ""}"><span>Set ${i + 1}</span><b>${it.sets[i] ? it.sets[i] + ((it.plus || [])[i] ? `<small>+${it.plus[i]}</small>` : "") : "&ndash;"}</b></button>`).join("")}</div>
+      ${it.test && !it.sets.length ? `<p class="soft">Warm up first: an easy set of ${gentler(it.id, []) ? DATA.moves[gentler(it.id, [])].name : "something gentler"}, then ${isHold(M) ? "10 seconds" : "5 reps"} of this, then rest 2 minutes.</p>` : ""}${it.test && cur.set === it.left - 1 ? `<p><strong>${it.left > 1 ? "Last set" : "One set"}:</strong> ${failText(it.id)}.</p>` : ""}${paceRow(it)}<div class="facts"><div><span class="soft">Target</span><b>${it.test && it.left < 3 ? (toFail(id) ? "Failure" : "All out") : `${it.left} x ${it.aim || aim(id)}${isHold(M) ? " sec" : ""}`}</b>${M.side ? `<span class="soft">each side, log the weaker</span>` : ""}</div><div><span class="soft">Last time</span><b>${l ? l.sets.join(", ") : "None yet"}</b>${l ? `<span class="soft">${shortDay(l.on)}</span>` : ""}</div></div>
+      ${it.next && !miss ? `<p><strong>Aim for ${it.next} this set.</strong> <button class="text" style="display:inline" data-live="asplanned">Stick with ${it.aim}</button></p>` : ""}
       <button class="figure" data-open="${id}" aria-label="How to do it"><svg class="stage" viewBox="${view(id)}" aria-hidden="true"></svg></button>
       ${it.vary ? `<button class="big quiet" data-live="main">Do ${nameOf([mainFor(it)])} instead</button>` : ""}
       ${it.lite && it.left < 3 && !it.goal && !it.vary ? `<div class="note"><p><strong>One set less.</strong> You did Muay Thai in the last ${DATA.fight.hours} hours. 2 sets won't count toward your next level.</p><button class="big quiet" data-live="third">Do the third set anyway</button></div>` : ""}
+      ${canMiss(it) && finisher(id) && more && !D.rest ? `<button class="big quiet" data-live="easeoff">Can't do this set? Switch to ${DATA.moves[finisher(id)].name}</button>` : ""}
       ${!it.band && !it.test && !it.easy && it.pace !== "fast" && bandKind(id) && !D.items.some(x => x.band && x.id === id) ? `<button class="big quiet" data-live="band">Add ${DATA.band.sets} band sets after this</button>` : ""}
       <button class="big quiet" data-open="${id}">How to do it</button>`) + `${stop}${restRow()}` +
     `<div class="dock">${dock(it, M, more, sore)}</div>`;
@@ -1990,6 +2033,7 @@ function drawLive() {
 }
 function dock(it, M, more, sore) {
   const D = state.day;
+  if (miss && miss.at === D.at && finisher(it.id) && !sore) return missDock(it);
   if (D.rest && !it.sets[cur.set]) return `<div class="clock"><span>Rest</span><b id="left" role="timer"></b></div><div class="pair"><button data-live="less">&minus;15</button><button data-live="more">+15</button><button data-live="go" class="go">Skip rest</button></div>`;
   if (holdT0) return `<div class="clock"><span id="holdsay">Get ready</span><b id="held" role="timer"></b></div><button class="big log1" data-live="stophold">Stop</button>`;
   if (!it.id || sore || !more) return `<button class="big log1" data-live="next">${sore ? "Skip it" : "Next move"}</button>`;
@@ -2011,11 +2055,11 @@ function beatTick() {
   const [d, h, u] = DATA.pace[it.pace].count, C = d + h + u, t = (Date.now() - beat0) / 1000, el = $("phase"); if (!el) return;
   if (t < 0) { el.textContent = "Get ready"; $("reps").textContent = Math.ceil(-t); return; }
   const rep = Math.floor(t / C), x = t % C, ph = x < d ? "Down" : x < d + h ? "Pause" : "Up", key = rep + ph;
-  if (key !== beatSaid) { beatSaid = key; if (ph === "Down") tone(330); if (ph === "Up") tone(rep + 1 === it.aim ? 1320 : 780); }
+  if (key !== beatSaid) { beatSaid = key; if (ph === "Down") tone(330); if (ph === "Up") tone(rep + 1 === setAim(it) ? 1320 : 780); }
   el.textContent = ph; $("reps").textContent = rep; $("beatbar").style.width = (ph === "Down" ? x / d : ph === "Pause" ? 1 : 1 - (x - d - h) / u) * 100 + "%";
 }
 function beatReps(it) { const C = cycle(it), t = (Date.now() - beat0) / 1000; return t < 0 ? 0 : Math.floor(t / C + .25); } // stopping near the top of a rep counts it
-const stopTiming = () => { holdT0 = 0; beat0 = 0; paced = false; rush = false; };
+const stopTiming = () => { holdT0 = 0; beat0 = 0; paced = false; rush = false; miss = null; };
 function logSet(checked) {
   const D = state.day, it = look(), id = it.id, n = checked ? cur.n : Number($("setn").value);
   if (!Number.isInteger(n) || n < 1 || n > 999) { $("setmsg").textContent = "Enter a whole number from 1 to 999."; return; }
@@ -2028,8 +2072,10 @@ function logSet(checked) {
   if (fast) D.wasFast[id] = D.wasFast[id] || fastBest(id);
   else if (!it.band) D.was[id] = D.was[id] || { one: 0, three: 0, ...state.bests[id] };
   it.sets[cur.set] = n; D.last = Date.now(); if (fast) fastFromToday(id); else if (!it.band) bestsFromToday(id);
-  if (it.sets.length >= it.left) advance(); else cur = null;
-  if (fresh && D.items.some(undone)) D.rest = Date.now() + (it.rest || state.rest) * 1000; else ready = Date.now();
+  const want = setAim(it), short = fresh && canMiss(it) && n < want; miss = null;
+  if (short) { miss = { at: D.at, set: cur.set, want, big: isBig(n, want) }; miss = missed("finish"); if (!isBig(n, want) && it.sets.length < it.left) it.next = n; }
+  if (!miss) { if (it.sets.length >= it.left) advance(); else cur = null; }
+  if (fresh && D.items.some(undone)) D.rest = Date.now() + ((it.rest || state.rest) + (short ? DATA.miss.rest : 0)) * 1000; else ready = Date.now();
   save(); drawWorkout(); scrollTo(0, 0);
   celebrate(id, before, rankOf(id), it.sets.length > 2 && n <= best3(it.sets) ? setsText(id, it.sets) : unit(id, n) + " in one set", shut.filter(m => !locked(m)));
 }
@@ -2062,6 +2108,11 @@ function live(act, b) {
   if (act === "swap") { D.items.splice(D.at + 1, 0, { ...it, id: gentler(it.id, D.items.map(x => x.id)), sets: [], left: Math.max(1, it.left - it.sets.length) }); D.at++; cur = null; }
   if (act === "main" && !it.sets.length) { const m = mainFor(it), to = today(m); D.items[D.at] = { track: it.track, level: it.level, for: m, id: to, sets: [], left: it.left, ...(it.lite ? { lite: true } : {}), ...(to ? { aim: to === m ? aimNow(it.track, m) : aim(to) } : {}) }; D.items[D.at] = addPace(D.items[D.at]); cur = null; }
   if (act === "band") D.items.splice(D.at + 1, 0, steady({ track: it.track, level: it.level, for: it.id, id: it.id, sets: [], left: DATA.band.sets, band: true, aim: aim(it.id) }));
+  if (act === "finished") { const n = Number($("plusn").value); if (!Number.isInteger(n) || n < 1 || n > 999) return; it.with = finisher(it.id); it.plus = Array.from({ length: it.sets.length }, (_, i) => i === miss.set ? n : (it.plus || [])[i] || 0); if (D.rest) D.rest = Date.now() + ((it.rest || state.rest) + DATA.miss.rest) * 1000; endMiss(missed("next")); }
+  if (act === "nofinish") endMiss(missed("next"));
+  if (act === "keepon") endMiss(null);
+  if (act === "easeoff") easeOff();
+  if (act === "asplanned") { delete it.next; cur = null; }
   if (act === "third") { it.left++; cur = null; }
   if (act === "less") D.rest -= 15e3;
   if (act === "more") D.rest += 15e3;
@@ -2084,7 +2135,7 @@ function tick() {
     else { label = `Rest ${mmss(left)}`; if ($("left")) $("left").textContent = mmss(left); }
   }
   if (holdT0 && $("held")) {
-    const s = Math.floor((Date.now() - holdT0) / 1000), goalAt = D.items[D.at].aim || aim(D.items[D.at].id);
+    const s = Math.floor((Date.now() - holdT0) / 1000), goalAt = setAim(D.items[D.at]);
     $("held").textContent = s < 0 ? -s : s; $("holdsay").textContent = s < 0 ? "Get ready" : s >= goalAt ? "Target hit" : "Hold";
     if (s !== said) { if (s === 0 || (s === goalAt)) beep(s ? 2 : 1); said = s; }
   }
