@@ -234,6 +234,9 @@ const DATA = {
     hams:      { name: "Hamstrings & Glutes", color: "#59d6c0" },
     calves:    { name: "Calves & Shins",              color: "#a9b8ff" }
   },
+  // Levels: sessions at target needed to open the next one. A session is "tough" when your
+  // best set is under this share of the target; that many in a row brings up a step-back offer.
+  rules: { sessions: 2, tough: 0.5, toughInARow: 2 },
   branches: {
     push: { name: "Push", start: 3, levels: [["push-wall"], ["push-raised"], ["push-floor"], ["push-feetup"], ["push-trx"]] },
     pull: { name: "Pull", start: null, levels: [["row-tall"], ["row-lean"], ["row-low"], ["pull-lower"], ["pull-up"]] },
@@ -902,7 +905,7 @@ const KEY = "skilltree.save", VERSION = 2;
 const MIGRATE = {
   1: old => ({ ...old, v: 2, bests: {} })   // ranks moved from branches to moves
 };
-let canSave = true;
+let canSave = true, lastRaw = null; // lastRaw: the save as this page last saw it
 const obj = x => x && typeof x === "object" && !Array.isArray(x) ? x : {};
 function fresh() { return { v: VERSION, since: new Date().toISOString(), opens: 0, gear: {}, branches: {}, bests: {}, rest: 60, hurt: {}, day: null, sessions: [] }; }
 // one move inside a workout, or null if it makes no sense
@@ -918,7 +921,7 @@ function tidy(s) { // fill in anything missing, so new moves or gear never break
   for (const id in DATA.gear) out.gear[id] = typeof gear[id] === "boolean" ? gear[id] : DATA.gear[id].on;
   for (const id in DATA.branches) {
     const b = obj(br[id]), max = DATA.branches[id].levels.length;
-    out.branches[id] = { level: Number.isInteger(b.level) && b.level >= 1 && b.level <= max ? b.level : DATA.branches[id].start, hits: b.hits === 1 || b.hits === 2 ? b.hits : 0 };
+    out.branches[id] = { level: Number.isInteger(b.level) && b.level >= 1 && b.level <= max ? b.level : DATA.branches[id].start, since: isNaN(Date.parse(b.since)) ? out.since : b.since, stay: isNaN(Date.parse(b.stay)) ? "" : b.stay };
   }
   const t = obj(s.test), max = DATA.branches[t.id] ? DATA.branches[t.id].levels.length : 0;
   out.test = Number.isInteger(t.level) && t.level >= 1 && t.level <= max && DATA.branches[t.id].levels[t.level - 1][t.pick] ? { id: t.id, level: t.level, pick: t.pick, passed: Number(t.passed) || 0, failed: Number(t.failed) || 0, place: Number.isInteger(t.place) && t.place >= 1 && t.place <= max ? t.place : 0 } : null;
@@ -938,6 +941,7 @@ function load() {
   let raw = null;
   try { raw = localStorage.getItem(KEY); }
   catch { canSave = false; warn("This browser is blocking storage, so nothing you do here will be saved."); return tidy(fresh()); }
+  lastRaw = raw;
   if (raw === null) return tidy(fresh());
   try {
     let s = JSON.parse(raw);
@@ -953,8 +957,19 @@ function load() {
 }
 function save() {
   if (!canSave) return;
-  try { localStorage.setItem(KEY, JSON.stringify(state)); }
+  if (adopt()) { warn("This app was also open somewhere else, so it switched to the newer data. Check your last tap."); return; }
+  try { lastRaw = JSON.stringify(state); localStorage.setItem(KEY, lastRaw); }
   catch { warn("That change couldn't be saved. Your phone's storage may be full or blocked."); }
+}
+
+// If another tab saved since this page last did, take its data instead of overwriting it
+function adopt() {
+  let raw = null; try { raw = localStorage.getItem(KEY); } catch {}
+  if (!canSave || raw === null || lastRaw === null || raw === lastRaw) return false;
+  const s = load(); for (const k in state) delete state[k]; Object.assign(state, s); cur = null; holdT0 = 0;
+  for (const d of document.querySelectorAll("dialog[open]")) d.close();
+  setTimeout(() => showTab(document.querySelector("nav [aria-current]").dataset.tab, true));
+  return true;
 }
 
 /* ===== RANKS =====
@@ -1124,8 +1139,8 @@ function showSheet(keep) {
   const how = !level ? "This is a side skill. It has its own rank, but it doesn't change your level or your workouts."
     : !st.level ? "This track needs a placement test before you have a level."
     : level < st.level ? "Passed. You're already above this level."
-    : level > st.level ? `Locked for workouts. Hit the target on ${nameOf(b.levels[level - 2])} in 2 separate sessions to open it. You can still rank it.`
-    : `Your current level. Sessions at target: ${st.hits} of 2${ids.length > 1 ? " (both moves count together)" : ""}.`;
+    : level > st.level ? `Locked for workouts. Hit the target on ${nameOf(b.levels[level - 2])} in ${DATA.rules.sessions} separate sessions to open it. You can still rank it.`
+    : `Your current level. ${level < b.levels.length ? `Sessions at target: ${hitsOf(id)} of ${DATA.rules.sessions}${ids.length > 1 ? ". Both moves have to hit it in the same session" : ""}.` : "It's the top one, so now it's all about ranks."}`;
   box.innerHTML = `<div class="top">${svg("badge", badge(r, mid))}<div><div class="soft">${muscles(mid)}</div><h2 id="sheetName">${m.name}</h2></div></div>
     <svg class="stage" viewBox="${view(mid)}" role="img" aria-label="Animated figure showing the ${m.name}"></svg>
     <ul>${m.cues.map(c => `<li>${c}</li>`).join("")}</ul>
@@ -1144,6 +1159,7 @@ function showSheet(keep) {
     <div class="ladder">${DATA.tiers.map((t, i) => `<b style="color:${t.color}">${t.name}</b>` + STEPS.map((s, j) => { const k = i * 3 + j, th = L.three[k]; return `<span${k < r ? ` class="got" style="background:${t.color}"` : ""}><em>${s}</em>${L.one[k]}${isHold(m) ? "s" : ""}${th ? `<br>or 3x${th}` : ""}</span>`; }).join("")).join("")}</div>
     <h3 style="margin-top:22px">${level ? `${b.name} track, level ${level}` : "Side skill"}</h3><p>${how}</p>${level ? `<p class="soft">Target: ${ids.map(x => DATA.moves[x].name + ", " + goal(DATA.moves[x])).join(" + ")}.</p>` : ""}
     ${level ? `<button class="big quiet" data-test="${id}">${st.level ? "Retake" : "Take"} the ${b.name} placement test</button>` : ""}
+    ${level && level < st.level ? `<button class="big quiet" data-back="${id}" data-level="${level}">Go back to level ${level}</button>` : ""}
     ${best ? `<button id="wipe" class="big quiet">Clear this move's rank</button>` : ""}`;
   $("down").disabled = !easier(mid); $("up").disabled = !harder(mid);
   if (!$("sheet").open) $("sheet").showModal();
@@ -1171,6 +1187,7 @@ function celebrate(mid, before, after, what, opened) {
     ? `<div>${svg("huge", badge(after))}<p>Rank up</p><h1 id="rankName">${rankName(after)}</h1><h2>${DATA.moves[mid].name}</h2><p>${what}</p><p class="rare">${rarity(mid, after)}</p>${after < 15 ? `<p class="soft">Next: ${rankName(after + 1)}, ${rarity(mid, after + 1)}</p>` : ""}${names ? `<p><strong>Also unlocked: ${names}</strong></p>` : ""}<button id="onward" class="big">Keep going</button></div>`
     : `<div>${svg("huge", badge(0, opened[0]))}<p>Unlocked</p><h1 id="rankName">${names}</h1><p>You've met every requirement.</p><button id="onward" class="big">Keep going</button></div>`;
   $("rankup").showModal();
+  $("rankup").scrollTop = 0;
 }
 /* ===== WORKOUT =====
    state.day is the workout in progress, saved after every tap:
@@ -1217,6 +1234,45 @@ function bestsFromToday(id) {
   if (b.one || b.three) state.bests[id] = b; else delete state.bests[id];
 }
 
+/* ===== LEVELS =====
+   Worked out from the saved sessions, never stored, so the count can't drift.
+   Only the real move counts: stand-ins and easier options are logged but don't
+   open levels, and neither does a move with fewer than 3 sets. */
+const atLevel = id => { // this track's sessions since it reached its current level, newest first
+  const st = state.branches[id];
+  return state.sessions.filter(s => Date.parse(s.end) >= Date.parse(st.since)).map(s => ({ end: s.end, items: s.items.filter(x => x.track === id && x.level === st.level && x.id === x.for && x.sets.length) })).filter(s => s.items.length).reverse();
+};
+const hitTarget = it => it.sets.length >= DATA.targets[DATA.moves[it.id].target].sets && Math.min(...it.sets) >= aim(it.id);
+const isHit = (id, items) => DATA.branches[id].levels[state.branches[id].level - 1].every(m => items.some(x => x.id === m && hitTarget(x)));
+const hitsOf = id => state.branches[id].level ? Math.min(DATA.rules.sessions, atLevel(id).filter(s => isHit(id, s.items)).length) : 0;
+function tooTough(id) { // suggest a step back, never do it
+  const st = state.branches[id]; if (!(st.level > 1)) return false;
+  const last = atLevel(id).filter(s => !st.stay || Date.parse(s.end) > Date.parse(st.stay)).slice(0, DATA.rules.toughInARow);
+  return last.length === DATA.rules.toughInARow && last.every(s => s.items.some(x => Math.max(...x.sets) < aim(x.id) * DATA.rules.tough));
+}
+function setLevel(id, level) { Object.assign(state.branches[id], { level, since: new Date().toISOString(), stay: "" }); replan(); }
+function levelUps() { // called after a workout is saved
+  const up = Object.keys(DATA.branches).filter(id => { const st = state.branches[id]; return st.level && st.level < DATA.branches[id].levels.length && hitsOf(id) >= DATA.rules.sessions; });
+  up.forEach(id => setLevel(id, state.branches[id].level + 1));
+  return up;
+}
+function progress(s) { // one line per track about the workout just saved
+  return Object.entries(DATA.branches).flatMap(([id, b]) => {
+    const st = state.branches[id], all = s.items.filter(x => x.track === id), did = all.filter(x => x.sets.length); if (!did.length || did[0].level !== st.level) return [];
+    const real = did.filter(x => x.id === x.for), n = hitsOf(id), top = st.level === b.levels.length;
+    if (isHit(id, real)) return [`<strong>${b.name}: target hit.</strong> ${top ? "You're at the top level." : `${n} of ${DATA.rules.sessions} sessions for level ${st.level + 1}.`}`];
+    if (top) return [];
+    return [`${b.name}: ${did.some(x => x.id !== x.for) ? "a stand-in was used, so it's logged but doesn't count toward the next level" : "not at target yet"}. Still ${n} of ${DATA.rules.sessions}.`];
+  });
+}
+function levelScreen(up) {
+  const c = DATA.muscles[DATA.moves[DATA.branches[up[0]].levels[state.branches[up[0]].level - 1][0]].muscle].color;
+  $("rankup").style.setProperty("--t", c);
+  $("rankup").innerHTML = `<div><p>Target hit in ${DATA.rules.sessions} sessions</p><h1 id="rankName">Level up</h1>${up.map(id => { const n = state.branches[id].level, ms = DATA.branches[id].levels[n - 1]; return `<h2>${DATA.branches[id].name} level ${n}</h2><svg class="pic" viewBox="${view(ms[0])}" style="height:${up.length > 1 ? 70 : 150}px;width:100%" aria-hidden="true">${drawFigure(ms[0], FIGURES[ms[0]].slow ? .2 : 1)}</svg><p>${nameOf(ms)}</p>`; }).join("")}<button id="onward" class="big">Keep going</button></div>`;
+  $("rankup").showModal();
+  $("rankup").scrollTop = 0;
+}
+
 const planTrack = id => { const n = state.branches[id].level; return n ? DATA.branches[id].levels[n - 1].map(m => ({ track: id, level: n, for: m, id: today(m), sets: [], left: DATA.targets[DATA.moves[m].target].sets })) : []; };
 const undone = it => it.id && it.sets.length < it.left && !hurts(it.id); // still has sets to do
 function replan() { // gear or a level changed mid-workout: redo only the tracks you haven't touched
@@ -1252,12 +1308,12 @@ function drawWorkout() {
   const rows = Object.entries(DATA.branches).map(([id, b]) => {
     const st = state.branches[id];
     if (!st.level) return `<h2 class="track">${b.name}</h2><p class="soft">No level yet, so it's left out of your workout.</p><button class="big quiet" data-test="${id}">Find my ${b.name} level</button>`;
-    return `<h2 class="track">${b.name} <span class="soft">level ${st.level}</span></h2><ul class="rows" style="margin-top:6px">` + b.levels[st.level - 1].map(m => {
+    return `<h2 class="track">${b.name} <span class="soft">level ${st.level}${st.level < b.levels.length ? `, ${hitsOf(id)} of ${DATA.rules.sessions} at target` : ""}</span></h2>${tooTough(id) ? `<div class="note"><p><strong>${b.name} has been tough ${DATA.rules.toughInARow} sessions running.</strong> Want to step back to ${nameOf(b.levels[st.level - 2])} for a while? Your ranks stay.</p><div class="pair"><button data-stay="${id}">Stay here</button><button class="go" data-back="${id}" data-level="${st.level - 1}" data-sure="1">Go to level ${st.level - 1}</button></div></div>` : ""}<ul class="rows" style="margin-top:6px">` + b.levels[st.level - 1].map(m => {
       const to = today(m), k = to || m, l = to && lastTime(to);
       return `<li><button data-open="${k}">${svg("pic", drawFigure(k, FIGURES[k].slow ? .2 : 1), view(k))}<span><b>${DATA.moves[k].name}</b><span>${to ? goal(DATA.moves[k]) : "Skipped today"}</span><span class="soft">${to === m ? (l ? `Last time: ${setsText(to, l.sets)}` : muscles(m)) : whyNot(m, to)}</span></span></button></li>`;
     }).join("") + `</ul><button class="text" data-test="${id}">Retake the ${b.name} placement test</button>`;
   });
-  $("workout").innerHTML = `<h1>Full-body workout</h1>${saved ? `<div class="note" role="status"><p><strong>${saved}</strong></p></div>` : ""}<p class="soft">One level from each track, 3 sets of every move.</p>${ready ? `<button class="big" data-live="start">Start workout</button>` : ""}${restRow()}` + rows.join("") +
+  $("workout").innerHTML = `<h1>Full-body workout</h1>${saved ? `<div class="note" role="status">${saved}</div>` : ""}<p class="soft">One level from each track, 3 sets of every move.</p>${ready ? `<button class="big" data-live="start">Start workout</button>` : ""}${restRow()}` + rows.join("") +
     (past ? `<h2 class="track">Last workout</h2><p class="soft">${shortDay(past.start)}, about ${Math.max(1, Math.round((Date.parse(past.end) - Date.parse(past.start)) / 6e4))} min</p>${summary(past)}` : "");
 }
 function drawLive() {
@@ -1310,9 +1366,14 @@ function finish(b) {
   const D = state.day;
   if (!b.dataset.sure && D.items.some(undone)) { b.dataset.sure = 1; b.textContent = "Sets left. Tap again to finish"; return; }
   const n = D.items.reduce((n, x) => n + x.sets.length, 0);
+  let up = [], lines = [];
   if (n) state.sessions.push({ start: D.start, end: new Date(D.last).toISOString(), items: D.items.map(({ track, level, for: f, id, sets, left }) => ({ track, level, for: f, id, sets, left, ...(id && state.hurt[id] === dayKey(D.start) ? { hurt: true } : {}) })) });
+  state.day = null;
+  if (n) { up = levelUps(); lines = progress(state.sessions[state.sessions.length - 1]); }
   saved = n ? `Workout saved: ${n} ${n === 1 ? "set" : "sets"}.` : "Nothing was logged, so nothing was saved.";
-  state.day = null; cur = null; holdT0 = 0; save(); awake(); showTab("workout");
+  saved = `<p><strong>${saved}</strong></p>` + up.map(id => `<p><strong>${DATA.branches[id].name} is now level ${state.branches[id].level}.</strong></p>`).join("") + lines.map(l => `<p>${l}</p>`).join("");
+  cur = null; holdT0 = 0; save(); awake(); showTab("workout");
+  if (up.length) levelScreen(up);
 }
 function pain(id, on) { if (on) state.hurt[id] = dayKey(); else delete state.hurt[id]; if (on && state.day) { state.day.rest = 0; holdT0 = 0; } save(); }
 function live(act, b) {
@@ -1414,7 +1475,7 @@ function testAct(act) {
   if (act === "quit") { if (T.place || (!T.passed && !T.failed && !T.pick)) state.test = null; save(); $("test").close(); return; }
   if (act === "use") {
     const st = state.branches[T.id];
-    if (st.level !== T.place) { st.level = T.place; st.hits = 0; replan(); }
+    if (st.level !== T.place) setLevel(T.id, T.place);
     state.test = null; save(); $("test").close(); return;
   }
   if (act === "stay") T.place = T.level;
@@ -1458,6 +1519,11 @@ document.addEventListener("click", ev => {
   else if (b.dataset.go) { state.day.at = +b.dataset.go; cur = null; holdT0 = 0; save(); drawWorkout(); scrollTo(0, 0); }
   else if (b.dataset.set) { cur = { at: state.day.at, set: +b.dataset.set, n: 0 }; holdT0 = 0; save(); drawWorkout(); }
   else if (b.dataset.rest) { state.rest = Math.min(300, Math.max(15, state.rest + +b.dataset.rest)); save(); b.parentNode.querySelector("b").textContent = mmss(state.rest); }
+  else if (b.dataset.stay) { state.branches[b.dataset.stay].stay = new Date().toISOString(); save(); drawWorkout(); }
+  else if (b.dataset.back) {
+    if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = `Tap again to go back to level ${b.dataset.level}`; return; }
+    setLevel(b.dataset.back, +b.dataset.level); save(); if ($("sheet").open) showSheet(true); else drawWorkout();
+  }
   else if (b.dataset.pain) { pain(open.id, b.dataset.pain === "1"); showSheet(true); }
   else if (b.id === "logit") logResult();
   else if (b.id === "onward") $("rankup").close();
@@ -1471,7 +1537,7 @@ document.addEventListener("click", ev => {
 for (const d of ["sheet", "test"]) $(d).addEventListener("close", () => { stopClock(); cancelAnimationFrame(raf); showTab(document.querySelector("nav [aria-current]").dataset.tab, true); });
 
 document.addEventListener("input", ev => { if (ev.target.id === "setn") cur.n = +ev.target.value; });
-document.addEventListener("visibilitychange", () => { tick(); awake(); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden) adopt(); tick(); awake(); });
 
 const state = load();
 state.opens++;

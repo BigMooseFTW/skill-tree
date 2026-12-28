@@ -1,7 +1,10 @@
 // Browser checks at iPhone width. Run: node tests/check.js (needs Playwright)
-const { chromium } = require("playwright"), U = "file://" + require("path").resolve(__dirname, "../index.html");
+const { chromium } = require("playwright"), fs = require("fs");
+// Served over http: Chromium can lose localStorage across a quick reload of a file:// page
+const srv = require("http").createServer((q, a) => { a.setHeader("content-type", "text/html"); a.end(fs.readFileSync(require("path").resolve(__dirname, "../index.html"))); });
 let bad = 0; const ok = (n, c) => { console.log(c ? "PASS" : "FAIL", n); if (!c) bad++; };
 (async () => {
+  await new Promise(go => srv.listen(0, go)); const U = `http://localhost:${srv.address().port}/`;
   const b = await chromium.launch(), c = await b.newContext({ viewport: { width: 375, height: 740 }, hasTouch: true }), p = await c.newPage(), errs = [];
   p.on("pageerror", e => errs.push(e.message));
   p.setDefaultTimeout(5000);
@@ -106,12 +109,28 @@ let bad = 0; const ok = (n, c) => { console.log(c ? "PASS" : "FAIL", n); if (!c)
   // hold timer
   await p.evaluate(() => { state.day.at = state.day.items.findIndex(x => x.track === "core"); cur = null; drawWorkout(); }); await L("hold"); ok("hold counts you in", (await p.textContent("#holdsay")) === "Get ready"); await p.evaluate(() => { holdT0 = Date.now() - 31000; }); await p.waitForTimeout(400); ok("hold says when target is hit", (await p.textContent("#holdsay")) === "Target hit"); await L("stophold"); ok("hold time fills in", ["31", "32"].includes(await p.inputValue("#setn"))); await log();
   await p.click('.steps button:last-child'); await L("go"); await L("next"); await p.click('.steps button:last-child'); await p.click('#workout .pair [data-live="finish"]'); ok("finishing early asks first", !!(await st()).day && (await W()).includes("Tap again")); await L("finish"); s = await st();
-  ok("session is saved", !s.day && s.sessions.length === 2 && s.sessions[1].items[0].sets.join() === "10,10,10" && s.sessions[1].items[1].hurt === true && (await W()).includes("Workout saved: 7 sets")); ok("level untouched for now", s.branches.push.level === 3);
+  ok("session is saved", !s.day && s.sessions.length === 2 && s.sessions[1].items[0].sets.join() === "10,10,10" && s.sessions[1].items[1].hurt === true && (await W()).includes("Workout saved: 7 sets")); ok("one session at target counts once", s.branches.push.level === 3 && (await W()).includes("Push: target hit. 1 of 2")); ok("a stand-in doesn't count", (await W()).includes("Pull: a stand-in was used"));
   ok("next plan avoids the hurt move today", (await W()).includes("Stands in for TRX row, leaning back, which hurt today")); await p.evaluate(() => { state.hurt["row-lean"] = "2026-1-1"; drawWorkout(); }); ok("and brings it back another day", !(await W()).includes("hurt today"));
   await L("start"); await log(5); await p.evaluate(() => { state.day.last -= 13 * 36e5; save(); }); await p.reload(); ok("old workout asks before carrying on", (await H()) === "Unfinished workout"); await L("resume"); ok("and can carry on", (await H()) === "Floor push-up"); await L("finish"); await L("finish");
   await p.evaluate(() => { localStorage.setItem("skilltree.save", JSON.stringify({ v: 2, rest: 9999, sessions: ["x", { start: "no" }], day: { start: "2026-12-28T00:00:00Z", items: [{ track: "zz" }] }, hurt: 5 })); }); await p.reload(); s = await st(); ok("odd workout data is repaired", s.rest === 60 && !s.sessions.length && s.day === null);
+  // levels
+  const day = (d, track, level, sets, o = {}) => ({ start: `2026-12-${d}T15:00:00.000Z`, end: `2026-12-${d}T15:30:00.000Z`, items: Object.entries(sets).map(([m, x]) => ({ track, level, for: m, id: o.id || m, sets: x, left: 3 })) });
+  const seed = (id, level, sessions) => p.evaluate(([id, level, sessions]) => { localStorage.clear(); lastRaw = null; for (const k in state.branches) state.branches[k] = { level: null, since: "2026-12-01T00:00:00.000Z", stay: "" }; state.branches[id].level = level; state.sessions = sessions; state.day = null; state.hurt = {}; state.bests = {}; state.gear.trx = state.gear.floor = true; save(); showTab("workout"); }, [id, level, sessions]);
+  const hits = id => p.evaluate(id => hitsOf(id), id), play3 = async (...sets) => { await L("start"); for (const n of sets) await log(n); await L("finish"); if (await p.locator('[data-sure]').count()) await L("finish"); await p.waitForTimeout(60); };
+  await seed("push", 3, [day(20, "push", 3, { "push-floor": [10, 10, 10] })]); ok("saved sessions already count", await hits("push") === 1);
+  await play3(10, 10, 9); ok("one short set doesn't count", (await st()).branches.push.level === 3 && (await W()).includes("Push: not at target yet. Still 1 of 2"));
+  await play3(10, 12, 10); ok("second session at target opens the next level", (await st()).branches.push.level === 4 && (await p.textContent("#rankup")).includes("Push level 4")); ok("level-up screen fits", await p.evaluate(() => { const e = $("rankup"); return e.scrollWidth <= e.clientWidth; })); await p.click("#onward");
+  ok("count restarts at the new level", await hits("push") === 0 && (await W()).includes("Push is now level 4") && (await W()).includes("Feet-up push-up"));
+  await p.click("[data-tab=tree]"); await p.click('#tree [data-open="push-floor"]'); await p.click("[data-back]"); ok("going back asks first", (await st()).branches.push.level === 4); await p.click("[data-back]"); ok("going back works, with a fresh count", (await st()).branches.push.level === 3 && await hits("push") === 0); await close(); await p.click("[data-tab=workout]");
+  await seed("arms", 1, [day(20, "arms", 1, { "curl-tall": [10, 10, 10], "calf-two": [10, 10, 9] }), day(21, "arms", 1, { "curl-tall": [10, 10, 9], "calf-two": [12, 12, 12] })]); ok("two-move levels need both in one session", await hits("arms") === 0);
+  await seed("push", 3, [day(20, "push", 3, { "push-floor": [10, 10] }), day(21, "push", 3, { "push-floor": [15, 15, 15] }, { id: "push-wall" }), day(22, "push", 2, { "push-raised": [15, 15, 15] })]); ok("2 sets, stand-ins and other levels don't count", await hits("push") === 0);
+  await seed("push", 5, [day(20, "push", 5, { "push-trx": [10, 10, 10] })]); await play3(10, 10, 10); ok("top level stays put", (await st()).branches.push.level === 5 && (await W()).includes("top level")); if (await p.isVisible("#onward")) await p.click("#onward");
+  await seed("pull", 5, [day(20, "pull", 5, { "pull-up": [2, 1, 1] }), day(21, "pull", 5, { "pull-up": [2, 2, 1] })]); ok("step back is offered, not done", (await W()).includes("tough 2 sessions running") && (await st()).branches.pull.level === 5); await p.click("[data-stay]"); ok("staying clears the offer", !(await W()).includes("tough 2"));
+  await seed("pull", 5, [day(20, "pull", 5, { "pull-up": [2, 1, 1] }), day(21, "pull", 5, { "pull-up": [2, 2, 1] })]); await p.click("#workout [data-back]"); ok("stepping back works", (await st()).branches.pull.level === 4 && (await W()).includes("Slow pull-up lowering"));
+  // two tabs
+  const p2 = await c.newPage(); await p2.goto(U); await p2.evaluate(() => { state.rest = 120; save(); }); await p.evaluate(() => { state.rest = 45; save(); }); await p.waitForTimeout(100); ok("a second tab's data isn't overwritten", (await st()).rest === 120 && await p.evaluate(() => state.rest) === 120 && await p.isVisible("#warn")); await p2.close();
   const q = await c.newPage(); q.on("pageerror", e => errs.push(e.message)); await q.addInitScript(() => Object.defineProperty(window, "localStorage", { get() { throw new Error("no"); } })); await q.goto(U);
   ok("works with storage blocked, and says so", await q.isVisible("#warn") && await q.locator(".node").count() > 70);
   ok("no script errors " + errs, !errs.length);
-  await b.close(); process.exit(bad ? 1 : 0);
+  await b.close(); srv.close(); process.exit(bad ? 1 : 0);
 })();
