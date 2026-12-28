@@ -105,6 +105,10 @@ dialog::backdrop{background:#000b}
 .steps .over{color:var(--soft);background:#18221d}.steps [aria-current]{background:var(--ink);color:#0d1411}
 .rare{color:var(--go);font:800 24px/1.1 var(--head)}.target .rare{display:block;color:var(--ink);margin-top:4px}#rankup p.rare{font-size:40px;margin:14px 0 6px}
 .best{display:block;width:100%;text-align:left;background:var(--panel);border-radius:14px;padding:12px 16px;margin:12px 0}.best span,.best b{display:block}.best b{font:800 24px/1.15 var(--head)}
+#toast{position:fixed;inset:calc(10px + env(safe-area-inset-top)) 12px auto;width:auto;max-width:480px;margin:0 auto;padding:12px 16px;border:2px solid var(--go);border-radius:16px;background:#18221d;color:var(--ink);pointer-events:none}
+#toast:popover-open{display:flex;gap:14px;align-items:center}#toast span,#toast b{display:block}#toast b{font:800 22px/1.1 var(--head)}#toast .medal{flex:none;width:56px;height:62px}
+.past{border-top:1px solid #2c3a33}.past summary{min-height:64px;padding:10px 0;cursor:pointer}.past summary b{font:800 21px/1.1 var(--head)}.past summary span{display:block;padding-left:18px}
+.medals{list-style:none;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:20px 12px}.medals li{text-align:center}.medals .medal{width:92px;height:101px}.medals b,.medals span{display:block;line-height:1.2}.medals b{font:800 19px/1.15 var(--head);margin:6px 0 4px}.medals .todo b{color:var(--soft)}
 .live{font-size:30px}.where{display:flex;justify-content:space-between;align-items:center;min-height:46px;margin-top:8px}.where button{min-height:46px;padding:0 18px;border-radius:12px;background:#6b2620;font-weight:700}
 .figure{display:block;width:100%;padding:0}.figure .stage{max-height:18dvh;margin:10px 0}
 .facts{display:flex;gap:16px;margin-top:12px}.facts div{flex:1}.facts span,.facts b{display:block}.facts b{font:800 30px/1.1 var(--head)}
@@ -145,6 +149,7 @@ nav [aria-current]{color:#17130a;background:var(--go)}
 </dialog>
 <dialog id="test" class="full" aria-labelledby="testName"><div id="testBody" class="scrolls"></div><div id="testFoot" class="foot"></div></dialog>
 <dialog id="rankup" aria-labelledby="rankName"></dialog>
+<div id="toast" popover="manual" role="status"></div>
 <script>
 /* =====================================================================
    EDIT ME: every move, target, rank and piece of gear lives in DATA.
@@ -250,6 +255,23 @@ const DATA = {
     "push-knee": 49, "push-raised": 55, "push-floor": 64, "push-feetup": 70,
     // Claude's own guesses
     "push-wall": 25, "push-trx": 64, "push-trxfeet": 68, "push-narrow": 64, "push-wide": 64, "push-slow": 64, "push-stagger": 64, "pull-up": 100, "chin-up": 100, "pull-lower": 100, "chin-lower": 100, "pull-wide": 100, "pull-high": 100, "chin-close": 100, "chin-slow": 100, "towel-pull": 100, "l-pull": 100, "muscle-up": 100, "dip": 100, "bar-dip": 100
+  },
+  // Badges, kept once earned. "move" is the drawing; the rules are in BADGE_RULES below.
+  badges: {
+    "first-push":  { name: "First floor push-up", how: "Log 1 floor push-up", move: "push-floor" },
+    "first-day":   { name: "Day one", how: "Finish a workout", move: "squat-body" },
+    "ten-days":    { name: "Ten deep", how: "Finish 10 workouts", move: "plank" },
+    "thirty-days": { name: "Thirty strong", how: "Finish 30 workouts", move: "push-archer" },
+    "month":       { name: "Four weeks solid", how: "2 workouts a week, 4 weeks in a row", move: "climber" },
+    "full-body":   { name: "Nothing skipped", how: "Finish every set of a full workout", move: "lunge" },
+    "first-pull":  { name: "Over the bar", how: "Log 1 strict pull-up", move: "pull-up" },
+    "first-chin":  { name: "Chin up", how: "Log 1 strict chin-up", move: "chin-up" },
+    "silver":      { name: "Silver lining", how: "Reach Silver on any move", move: "hollow" },
+    "gold":        { name: "Gold standard", how: "Reach Gold on any move", move: "push-feetup" },
+    "all-round":   { name: "No weak links", how: "Rank a move in all 10 muscle groups", move: "side-star" },
+    "rare":        { name: "Top 5%", how: "Reach a Top 5% rank on any move", move: "human-flag" },
+    "fighter":     { name: "Fight night", how: "Log a Muay Thai class", move: "pistol" },
+    "both":        { name: "Double duty", how: "Lift and do Muay Thai in the same week", move: "lunge-jump" }
   },
   // Muay Thai: within this many hours, these tracks do one set less
   fight: { hours: 24, tracks: ["legs", "core"] },
@@ -926,7 +948,7 @@ const MIGRATE = {
 };
 let canSave = true, lastRaw = null; // lastRaw: the save as this page last saw it
 const obj = x => x && typeof x === "object" && !Array.isArray(x) ? x : {};
-function fresh() { return { v: VERSION, since: new Date().toISOString(), opens: 0, gear: {}, branches: {}, bests: {}, rest: 60, hurt: {}, day: null, sessions: [], weights: [], load: {}, fights: [], backup: "" }; }
+function fresh() { return { v: VERSION, since: new Date().toISOString(), opens: 0, gear: {}, branches: {}, bests: {}, rest: 60, hurt: {}, day: null, sessions: [], weights: [], load: {}, fights: [], backup: "", badges: {} }; }
 const goodWeight = n => typeof n === "number" && n >= 50 && n <= 700;
 // one move inside a workout, or null if it makes no sense
 function tidyItem(x) {
@@ -954,6 +976,7 @@ function tidy(s) { // fill in anything missing, so new moves or gear never break
   out.weights = (Array.isArray(s.weights) ? s.weights : []).filter(x => when(obj(x).on) && goodWeight(x.lb)).map(x => ({ on: x.on, lb: x.lb }));
   out.fights = (Array.isArray(s.fights) ? s.fights : []).filter(when).sort((a, b) => Date.parse(a) - Date.parse(b));
   out.load = {}; for (const id in obj(s.load)) if (DATA.load[id] && Number.isInteger(s.load[id]) && s.load[id] >= 1 && s.load[id] <= 150) out.load[id] = s.load[id];
+  out.badges = {}; for (const id in obj(s.badges)) if (DATA.badges[id] && when(s.badges[id])) out.badges[id] = s.badges[id];
   out.backup = when(s.backup) ? s.backup : "";
   const d = obj(s.day), items = tidyItems(d.items);
   out.day = when(d.start) && items.length ? { start: d.start, last: Number(d.last) || Date.parse(d.start), at: Number.isInteger(d.at) && d.at >= 0 && d.at <= items.length ? d.at : 0, rest: Number(d.rest) || 0, was: {}, items } : null;
@@ -983,6 +1006,7 @@ function load() {
   }
 }
 function save() {
+  earn();
   if (!canSave) return;
   if (adopt()) { warn("This app was also open somewhere else, so it switched to the newer data. Check your last tap."); return; }
   try { lastRaw = JSON.stringify(state); localStorage.setItem(KEY, lastRaw); } catch {}
@@ -1143,6 +1167,51 @@ function swapList() {
   })));
   return `<h2 style="margin-top:32px">Swaps</h2>` + (rows.length ? `<p>${rows.length} of your main moves change with this gear.</p><ul class="swaps">${rows.join("")}</ul>` : `<p>You have gear for every move, so nothing is swapped.</p>`);
 }
+/* ===== BADGES AND HISTORY ===== */
+const weekOf = d => { d = new Date(d); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return Math.round(d.getTime() / 6048e5); }; // weeks start on Monday
+const perWeek = () => { const w = {}; for (const s of state.sessions) w[weekOf(s.start)] = (w[weekOf(s.start)] || 0) + 1; return w; };
+const anyRank = r => Object.keys(state.bests).some(id => rankOf(id) >= r);
+const BADGE_RULES = {
+  "first-push": () => bestSet("push-floor") >= 1,
+  "first-day": () => state.sessions.length >= 1,
+  "ten-days": () => state.sessions.length >= 10,
+  "thirty-days": () => state.sessions.length >= 30,
+  "month": () => { const w = perWeek(); return Object.keys(w).some(k => [0, 1, 2, 3].every(i => w[+k + i] >= 2)); },
+  "full-body": () => state.sessions.some(s => Object.keys(DATA.branches).every(b => s.items.some(x => x.track === b)) && s.items.every(x => x.id && x.sets.length >= x.left)),
+  "first-pull": () => bestSet("pull-up") >= 1,
+  "first-chin": () => bestSet("chin-up") >= 1,
+  "silver": () => anyRank(4),
+  "gold": () => anyRank(7),
+  "all-round": () => Object.keys(DATA.muscles).every(m => Object.keys(state.bests).some(id => DATA.moves[id].muscle === m && rankOf(id))),
+  "rare": () => Object.keys(state.bests).some(id => rankOf(id) && RARITY[id][rankOf(id) - 1] <= 5),
+  "fighter": () => state.fights.length > 0,
+  "both": () => { const w = perWeek(); return state.fights.some(f => w[weekOf(f)]); }
+};
+let toastOff = 0;
+function earn() { // runs before every save
+  const won = Object.keys(DATA.badges).filter(id => !state.badges[id] && BADGE_RULES[id]());
+  if (!won.length) return;
+  for (const id of won) state.badges[id] = new Date().toISOString();
+  const t = $("toast"); t.innerHTML = `${medal(won[0], true)}<span><span class="soft">${won.length > 1 ? `${won.length} badges earned` : "Badge earned"}</span><b>${won.map(id => DATA.badges[id].name).join(", ")}</b></span>`;
+  setTimeout(() => { try { t.hidePopover(); } catch {} try { t.showPopover(); } catch {} }); // on top of any open panel
+  clearTimeout(toastOff); toastOff = setTimeout(() => { try { t.hidePopover(); } catch {} }, 6000);
+}
+function medal(id, got) {
+  const m = DATA.badges[id].move, c = got ? DATA.muscles[DATA.moves[m].muscle].color : "#4a5a51", t = FIGURES[m].slow ? .3 : .85;
+  thick = 1.3; const fig = drawFigure(m, t); thick = 1;
+  return svg("medal", `<path d="M18 38L12 62L22 57L28 64L30 44M42 38L48 62L38 57L32 64L30 44" fill="${c}" opacity=".55"/><circle cx="30" cy="27" r="25" fill="${c}"/><circle cx="30" cy="27" r="20" fill="#101a16"/><g opacity="${got ? 1 : .35}"><svg x="15" y="12" width="30" height="30" viewBox="${closeUp(m, t)}">${fig}</svg></g>`, "0 0 60 66");
+}
+let showPast = false, shown = 30; // the Workout tab shows today's plan or the history
+const mins = s => Math.max(1, Math.round((Date.parse(s.end) - Date.parse(s.start)) / 6e4));
+const switcher = () => `<div class="pair" style="margin:0 0 16px"><button data-hist="0" aria-pressed="${!showPast}">Today</button><button data-hist="1" aria-pressed="${showPast}">History and badges</button></div>`;
+function drawHistory() {
+  const S = state.sessions, ids = Object.keys(DATA.badges), n = ids.filter(id => state.badges[id]).length, wk = perWeek()[weekOf(Date.now())] || 0;
+  $("workout").innerHTML = switcher() + `<h1>History</h1><p>${S.length ? `${S.length} ${S.length === 1 ? "workout" : "workouts"} so far, ${wk} this week.` : "Finish a workout and it shows up here."}</p>` +
+    S.map((x, i) => [x, i]).reverse().slice(0, shown).map(([x, i]) => `<details class="past"><summary><b>${shortDay(x.start)}</b><span class="soft">${x.items.reduce((n, it) => n + it.sets.length, 0)} sets, about ${mins(x)} min${x.items.some(it => it.lite) ? ", lighter after Muay Thai" : ""}</span></summary>${summary(x)}${loadOf(x) ? `<p>About ${lbs(loadOf(x))} moved in push-ups, pull-ups and dips. <span class="soft">That's an estimate.</span></p>` : ""}<button class="text" data-drop="${i}">Delete this workout</button></details>`).join("") +
+    (S.length > shown ? `<button class="big quiet" data-hist="more">Show older workouts</button>` : "") +
+    `<h2 class="track">Badges</h2><p class="soft">${n} of ${ids.length} earned</p><ul class="medals">${ids.map(id => { const b = DATA.badges[id], on = state.badges[id]; return `<li class="${on ? "" : "todo"}">${medal(id, !!on)}<b>${b.name.replace(/-/g, "\u2011")}</b><span class="soft">${on ? shortDay(on) : b.how}</span></li>`; }).join("")}</ul>`;
+}
+
 /* ===== BACKUP =====
    The file holds everything the app saves. Restoring checks it, shows what's
    inside, and only replaces your data after a second tap. */
@@ -1158,7 +1227,8 @@ function readable() {
     ranks: Object.entries(state.bests).filter(([id]) => rankOf(id)).map(([id, b]) => ({ move: nm(id), muscle: DATA.muscles[DATA.moves[id].muscle].name, rank: rankName(rankOf(id)), bestSet: bestSet(id), bestInAll3Sets: b.three || null, unit: U(id) })),
     workouts: state.sessions.map(x => ({ start: on(x.start), end: on(x.end), bodyWeightLb: x.lb || null, estimatedLoadLb: Math.round(loadOf(x)) || null, moves: x.items.map(it => ({ track: DATA.branches[it.track].name, level: it.level, move: nm(it.id || it.for), ...(it.id !== it.for ? { plannedMove: nm(it.for) } : {}), sets: it.sets, plannedSets: it.left, unit: U(it.id || it.for), ...(it.sets.length ? {} : { skipped: true }), ...(it.hurt ? { stoppedForPain: true } : {}), ...(it.lite ? { lighterAfterMuayThai: true } : {}) })) })),
     weighIns: state.weights.map(x => ({ date: on(x.on), lb: x.lb })),
-    muayThai: state.fights.map(on)
+    muayThai: state.fights.map(on),
+    badges: Object.entries(state.badges).map(([id, d]) => ({ name: DATA.badges[id].name, earned: on(d) }))
   };
 }
 const backupText = () => JSON.stringify({ app: "skill-tree", exported: new Date().toISOString(), version: VERSION, readable: readable(), data: state }, null, 1);
@@ -1440,6 +1510,7 @@ function drawWorkout() {
     return;
   }
   if (D) return drawLive();
+  if (showPast) return drawHistory();
   const ready = Object.keys(DATA.branches).some(id => state.branches[id].level), past = state.sessions[state.sessions.length - 1];
   const rows = Object.entries(DATA.branches).map(([id, b]) => {
     const st = state.branches[id];
@@ -1449,8 +1520,8 @@ function drawWorkout() {
       return `<li><button data-open="${k}">${svg("pic", drawFigure(k, FIGURES[k].slow ? .2 : 1), view(k))}<span><b>${DATA.moves[k].name}</b><span>${to ? (lite(id) ? goal(DATA.moves[k]).replace(/^3/, "2") : goal(DATA.moves[k])) : "Skipped today"}</span><span class="soft">${to === m ? (l ? `Last time: ${setsText(to, l.sets)}` : muscles(m)) : whyNot(m, to)}</span></span></button></li>`;
     }).join("") + `</ul><button class="text" data-test="${id}">Retake the ${b.name} placement test</button>`;
   });
-  $("workout").innerHTML = `<h1>Full-body workout</h1>${saved ? `<div class="note" role="status">${saved}</div>` : ""}<p class="soft">One level from each track, 3 sets of every move.</p>${backupDue() ? `<div class="note"><p><strong>Time for a backup.</strong> ${state.backup ? `Your last one was ${shortDay(state.backup)}.` : "You haven't made one yet."}</p><button class="big quiet" data-gotobackup="1">Go to backup</button></div>` : ""}${ready ? fightNote() : ""}${ready ? `<button class="big" data-live="start">Start workout</button>` : ""}${restRow()}` + rows.join("") +
-    (past ? `<h2 class="track">Last workout</h2><p class="soft">${shortDay(past.start)}, about ${Math.max(1, Math.round((Date.parse(past.end) - Date.parse(past.start)) / 6e4))} min</p>${summary(past)}${loadOf(past) ? `<p>About <strong>${lbs(loadOf(past))}</strong> moved in push-ups, pull-ups and dips. <span class="soft">That's an estimate.</span></p>` : ""}` : "");
+  $("workout").innerHTML = switcher() + `<h1>Full-body workout</h1>${saved ? `<div class="note" role="status">${saved}</div>` : ""}<p class="soft">One level from each track, 3 sets of every move.</p>${backupDue() ? `<div class="note"><p><strong>Time for a backup.</strong> ${state.backup ? `Your last one was ${shortDay(state.backup)}.` : "You haven't made one yet."}</p><button class="big quiet" data-gotobackup="1">Go to backup</button></div>` : ""}${ready ? fightNote() : ""}${ready ? `<button class="big" data-live="start">Start workout</button>` : ""}${restRow()}` + rows.join("") +
+    (past ? `<h2 class="track">Last workout</h2><p class="soft">${shortDay(past.start)}, about ${mins(past)} min</p>${summary(past)}${loadOf(past) ? `<p>About <strong>${lbs(loadOf(past))}</strong> moved in push-ups, pull-ups and dips. <span class="soft">That's an estimate.</span></p>` : ""}` : "");
 }
 function drawLive() {
   const D = state.day, it = look(), stop = `<div class="pair"><button data-live="next">Next move</button><button data-live="finish">Finish workout</button></div>`;
@@ -1509,13 +1580,13 @@ function finish(b) {
   if (n) { up = levelUps(); lines = progress(state.sessions[state.sessions.length - 1]); }
   saved = n ? `Workout saved: ${n} ${n === 1 ? "set" : "sets"}.` : "Nothing was logged, so nothing was saved.";
   saved = `<p><strong>${saved}</strong></p>` + up.map(id => `<p><strong>${DATA.branches[id].name} is now level ${state.branches[id].level}.</strong></p>`).join("") + lines.map(l => `<p>${l}</p>`).join("");
-  cur = null; holdT0 = 0; save(); awake(); showTab("workout");
+  cur = null; holdT0 = 0; showPast = false; save(); awake(); showTab("workout");
   if (up.length) levelScreen(up);
 }
 function pain(id, on) { if (on) state.hurt[id] = dayKey(); else delete state.hurt[id]; if (on && state.day) { state.day.rest = 0; holdT0 = 0; } save(); }
 function live(act, b) {
   const D = state.day; sound();
-  if (act === "start") { saved = ""; state.day = { start: new Date().toISOString(), last: Date.now(), at: 0, rest: 0, was: {}, items: Object.keys(DATA.branches).flatMap(planTrack) }; cur = null; if (!undone(state.day.items[0])) advance(); save(); awake(); showTab("workout"); return; }
+  if (act === "start") { saved = ""; showPast = false; state.day = { start: new Date().toISOString(), last: Date.now(), at: 0, rest: 0, was: {}, items: Object.keys(DATA.branches).flatMap(planTrack) }; cur = null; if (!undone(state.day.items[0])) advance(); save(); awake(); showTab("workout"); return; }
   if (!D) return;
   if (act === "log") return logSet();
   if (act === "finish") return finish(b);
@@ -1657,6 +1728,11 @@ document.addEventListener("click", ev => {
   else if (b.dataset.go) { state.day.at = +b.dataset.go; cur = null; holdT0 = 0; save(); drawWorkout(); scrollTo(0, 0); }
   else if (b.dataset.set) { cur = { at: state.day.at, set: +b.dataset.set, n: 0 }; holdT0 = 0; save(); drawWorkout(); }
   else if (b.dataset.rest) { state.rest = Math.min(300, Math.max(15, state.rest + +b.dataset.rest)); save(); b.parentNode.querySelector("b").textContent = mmss(state.rest); }
+  else if (b.dataset.hist) { if (b.dataset.hist === "more") shown += 30; else { showPast = b.dataset.hist === "1"; shown = 30; } drawWorkout(); if (b.dataset.hist !== "more") scrollTo(0, 0); }
+  else if (b.dataset.drop) {
+    if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = "Tap again to delete. Your ranks and levels stay"; return; }
+    state.sessions.splice(+b.dataset.drop, 1); save(); drawWorkout();
+  }
   else if (b.dataset.back2) backupAct(b.dataset.back2);
   else if (b.dataset.gotobackup) { showTab("gear"); $("backup").scrollIntoView(); }
   else if (b.dataset.body) bodyAct(b.dataset.body, b);
