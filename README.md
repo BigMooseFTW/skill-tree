@@ -31,7 +31,7 @@ A personal calisthenics tracker in one file, `index.html`. No frameworks, build 
 - Each muscle on the tree folds. `tree` in the save lists the ones left open.
 - The app compares itself with its own address when it opens or comes back, and offers "Update now" if the page there is different. No version number to bump.
 - Each move graphs its own dated results: workout sets plus `marks`, which are results logged outside a workout. Body > Strength shows a move next to body weight over the same days.
-- To add a move: give it an entry in `DATA.moves` and a drawing in `FIGURES`, then run `node tools/layout.js` to tidy the tree.
+- To add a move: give it an entry in `DATA.moves` and a drawing in `FIGURES` and a number in `DATA.diff`. The tree places it by itself: `layWeb()` puts the numbered path down the middle and side skills beside it, easiest at the top.
 - `RARITY` holds the Top X% for each rank. Most of it is extrapolated; `research/rarity.js` lists the sources. Redo it if a rank ladder changes.
 - `research/moves-library.js` is the researched source for the side skills, with where each number came from.
 - The page loads nothing from other sites and sends nothing anywhere. Logs leave the phone only when you make a backup. `readable` in that file is for people and other tools; `data` is what gets restored.

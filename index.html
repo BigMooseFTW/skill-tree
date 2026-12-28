@@ -752,10 +752,10 @@ const DATA = {
     "dead-bug": { name: "Dead bug", muscle: "core", from: "leg-march", target: "reps", side: true, gear: ["floor"], cues: ["Press your lower back into the floor.", "Reach the opposite arm and leg away.", "Move slowly and breathe out as you reach."] },
     "plank": { name: "Plank", muscle: "core", also: ["shoulders"], target: "hold", gear: ["floor"], cues: ["Elbows under your shoulders.", "Squeeze your glutes and brace.", "Don't let your hips sag or pike."] },
     "side-plank": { name: "Side plank", muscle: "core", also: ["shoulders"], target: "hold", side: true, gear: ["floor"], cues: ["Elbow under your shoulder.", "Stack your feet and lift your hips.", "Keep your chest open."] },
-    "knee-raise": { name: "Hanging knee raise", muscle: "core", also: ["forearms"], target: "reps", gear: ["bar"], swap: ["dead-bug"], cues: ["Start from a still hang.", "Curl your knees up toward your chest.", "Lower slowly so you don't swing."] },
+    "knee-raise": { name: "Hanging knee raise", muscle: "core", also: ["forearms"], from: "leg-lift", target: "reps", gear: ["bar"], swap: ["dead-bug"], cues: ["Start from a still hang.", "Curl your knees up toward your chest.", "Lower slowly so you don't swing."] },
     "leg-raise": { name: "Hanging leg raise", muscle: "core", also: ["forearms"], target: "reps", gear: ["bar"], swap: ["leg-lift"], cues: ["Keep your legs as straight as you can.", "Lift to hip height or higher.", "Lower slowly so you don't swing."] },
     "leg-lift": { name: "Lying leg raise", muscle: "core", from: "dead-bug", target: "reps", gear: ["floor"], cues: ["Press your lower back into the floor.", "Lift your legs until they point up.", "Lower only as far as your back stays flat."] },
-    "climber": { name: "Mountain climber", muscle: "core", also: ["shoulders"], from: "dead-bug", target: "volume", side: true, gear: ["floor"], cues: ["Hands under your shoulders.", "Drive one knee toward your chest.", "Keep your hips low and steady."] },
+    "climber": { name: "Mountain climber", muscle: "core", also: ["shoulders"], from: "plank", target: "volume", side: true, gear: ["floor"], cues: ["Hands under your shoulders.", "Drive one knee toward your chest.", "Keep your hips low and steady."] },
     "hollow": { name: "Hollow hold", muscle: "core", from: "leg-lift", target: "hold", gear: ["floor"], cues: ["Press your lower back into the floor.", "Reach your arms and legs long.", "Bend your knees if your back lifts."] },
     "side-dip": { name: "Side plank dip", muscle: "core", also: ["shoulders"], from: "side-plank", target: "reps", side: true, gear: ["floor"], cues: ["Start in a side plank.", "Lower your hip toward the floor.", "Lift it back above level."] },
     "trx-plank": { name: "TRX plank", muscle: "core", also: ["shoulders"], from: "plank", target: "hold", gear: ["trx", "floor"], cues: ["Toes in the straps, elbows under your shoulders.", "Brace before you lift your knees.", "Don't let your hips sag."] },
@@ -772,8 +772,8 @@ const DATA = {
     "plank-long": { name: "Long-reach plank", muscle: "core", also: ["shoulders"], from: "plank", target: "skill", gear: ["floor"], cues: ["Set your elbows ahead of your shoulders.", "Tuck your hips under and brace hard.", "Bring your elbows closer if your back sags."] },
     "plank-11": { name: "One-arm, one-leg plank", muscle: "core", also: ["shoulders", "hams"], from: "shoulder-tap", target: "skill", side: true, gear: ["floor"], cues: ["From a push-up position, lift one arm and the opposite leg.", "Keep your hips square.", "Move your planted foot out for balance."] },
     "hollow-rock": { name: "Hollow rock", muscle: "core", from: "hollow", target: "reps", gear: ["floor"], cues: ["Hold the hollow shape.", "Rock back and forth in one piece.", "Bend your knees to make it easier."] },
-    "v-up": { name: "V-up", muscle: "core", also: ["quads"], from: "hollow", target: "reps", gear: ["floor"], cues: ["Start long and flat.", "Fold up and reach for your toes.", "Lower slowly to the start."] },
-    "trx-anti": { name: "TRX side-on press-out", muscle: "core", also: ["shoulders"], from: "plank", target: "reps", side: true, gear: ["trx"], swap: ["plank"], cues: ["Stand side-on to the anchor and lean away slightly.", "Press your hands out from your chest.", "Don't let the straps turn you."] },
+    "v-up": { name: "V-up", muscle: "core", also: ["quads"], from: "hollow-rock", target: "reps", gear: ["floor"], cues: ["Start long and flat.", "Fold up and reach for your toes.", "Lower slowly to the start."] },
+    "trx-anti": { name: "TRX side-on press-out", muscle: "core", also: ["shoulders"], from: "side-plank", target: "reps", side: true, gear: ["trx"], swap: ["plank"], cues: ["Stand side-on to the anchor and lean away slightly.", "Press your hands out from your chest.", "Don't let the straps turn you."] },
     "trx-climber": { name: "TRX mountain climber", muscle: "core", also: ["shoulders"], from: "trx-plank", target: "reps", side: true, gear: ["trx", "floor"], swap: ["plank"], cues: ["Toes in the straps, hands under your shoulders.", "Drive one knee in at a time.", "Keep your hips level."] },
     "trx-oblique": { name: "TRX twisting tuck", muscle: "core", also: ["shoulders"], from: "trx-tuck", target: "reps", side: true, gear: ["trx", "floor"], swap: ["plank"], cues: ["Toes in the straps, hands on the floor.", "Pull both knees toward one elbow.", "Return to straight before you switch."] },
     "body-saw": { name: "TRX body saw", muscle: "core", also: ["shoulders"], from: "trx-plank", target: "reps", gear: ["trx", "floor"], swap: ["plank"], cues: ["Forearm plank with your toes in the straps.", "Slide your body back a few inches, then pull forward.", "Shorten the slide if your back sags."] },
@@ -1506,22 +1506,9 @@ const missing = m => m.gear.filter(g => !state.gear[g]).map(g => DATA.gear[g].na
 /* The web. Each muscle is a region. Workout-track moves form its main path,
    and the rest slot into free spots near the move they grow from. Everything
    sits on a 3-column grid, nudged so it doesn't look like one. */
-/*LAYOUT*/const LAYOUT = { // made by tools/layout.js: move: [row, column]
-  "push-wall": [0,2], "push-raised": [1,1], "push-floor": [3,2], "push-feetup": [4,2], "push-trx": [5,2], "one-arm-push": [9,1], "bar-dip": [6,2], "push-knee": [2,2], "push-wide": [4,0], "push-stagger": [5,1], "push-clap": [4,1], "push-archer": [7,1], "push-typewriter": [8,0], "one-arm-raised": [8,1], "trx-press": [2,0], "trx-fly": [6,0], "trx-one-press": [3,1], "push-trxfeet": [6,1], "trx-atomic": [7,2],
-  "pike": [4,1], "wall-hs": [6,2], "hspu": [8,2], "free-hs": [9,1], "lean-push": [6,1], "tuck-planche": [7,0], "y-raise": [3,2], "wall-slide": [0,1], "scap-push": [1,2], "pike-raised": [2,0], "trx-pike-push": [5,1], "pike-feetup": [5,2], "wall-walk": [4,0], "hs-tap": [7,1], "hspu-lower": [7,2], "free-hspu": [9,2], "hs-walk": [10,1], "one-arm-hs": [10,2], "lean-hold": [5,0], "frog": [6,0], "adv-planche": [8,0], "straddle-planche": [9,0], "planche": [10,0], "planche-push": [8,1], "t-raise": [4,2],
-  "triceps": [2,2], "push-close": [0,2], "push-narrow": [4,0], "tri-press": [5,2], "tri-tall": [1,2], "push-close-raised": [3,1], "tri-low": [5,1], "tri-one": [6,1], "tri-knee": [4,2], "tri-raised": [4,1], "dip-bench": [0,1], "dip-support": [1,1], "dip-lower": [1,0], "dip": [2,0],
-  "row-tall": [3,1], "row-lean": [4,2], "row-low": [6,1], "pull-lower": [8,1], "pull-up": [10,2], "scap-pull": [4,1], "prone-pull": [3,0], "face-pull": [5,2], "top-hold": [9,1], "l-pull": [12,1], "tuck-lever": [11,0], "front-lever": [17,2], "muscle-up": [15,2], "superman": [4,0], "back-bridge": [6,0], "arch-hang": [7,0], "row-wide": [7,1], "row-feetup": [8,2], "row-archer": [9,2], "row-one": [11,2], "pull-trx": [6,2], "pull-jump": [7,2], "pull-wide": [12,2], "pull-commando": [10,1], "pull-high": [13,2], "pull-archer": [14,1], "pull-typewriter": [15,1], "muscle-lower": [14,2], "adv-lever": [13,1], "one-leg-lever": [15,0], "straddle-lever": [16,0], "lever-row": [11,1], "german-hang": [9,0], "skin-cat-tuck": [8,0], "back-tuck": [10,0], "back-adv": [12,0], "back-straddle": [13,0], "back-lever": [14,0],
-  "curl-tall": [0,0], "curl-lean": [2,1], "chin-up": [4,1], "bent-hang": [4,2], "one-curl": [5,0], "curl-hammer": [1,0], "curl-hold": [3,2], "curl-low": [4,0], "chin-lower": [3,1], "chin-close": [5,1], "chin-archer": [6,1], "chin-one-lower": [7,1], "chin-one": [8,1],
-  "dead-hang": [4,1], "towel-hang": [8,0], "one-arm-hang": [8,1], "towel-pull": [9,0], "finger-push": [7,2], "wrist-rock": [4,2], "hang-assist": [3,1], "curl-reverse": [5,0], "towel-wring": [3,2], "wrist-push": [6,2], "finger-knee": [8,2], "finger-floor": [9,2], "hang-switch": [6,1], "towel-mix": [7,0], "finger-hang": [6,0], "towel-one": [10,1],
-  "dead-bug": [3,1], "plank": [5,2], "side-plank": [6,2], "knee-raise": [10,2], "leg-raise": [13,1], "leg-lift": [4,1], "climber": [3,2], "hollow": [6,0], "side-dip": [9,1], "trx-plank": [6,1], "fallout": [13,2], "trx-tuck": [10,0], "trx-pike": [11,0], "l-sit": [14,1], "toes-bar": [15,1], "plank-knee": [4,2], "bird-dog": [4,0], "reverse-crunch": [3,0], "side-knee": [5,0], "shoulder-tap": [8,2], "plank-long": [9,2], "plank-11": [10,1], "hollow-rock": [8,0], "v-up": [12,0], "trx-anti": [8,1], "trx-climber": [7,1], "trx-oblique": [12,1], "body-saw": [9,0], "fallout-low": [15,2], "side-star": [13,0], "copenhagen": [14,0], "knee-twist": [11,1], "hang-l": [14,2], "wipers": [17,2], "l-tuck": [11,2], "l-one": [12,2], "l-straddle": [16,2], "v-sit": [18,1], "dragon-tuck": [15,0], "dragon-flag": [16,0], "flag-tuck": [16,1], "human-flag": [19,0],
-  "wall-sit": [3,0], "squat-trx": [5,1], "split-squat": [7,1], "split-trx": [9,0], "one-leg": [10,0], "squat-body": [6,1], "lunge": [6,2], "jump-squat": [8,2], "step-up": [8,0], "one-wall-sit": [6,0], "pistol": [12,0], "squat-box": [3,1], "squat-side": [7,2], "sissy-trx": [7,0], "lunge-jump": [9,2], "one-leg-box": [11,0], "shrimp-easy": [10,1], "shrimp": [13,1], "shrimp-two": [14,1],
-  "glute-bridge": [3,0], "one-bridge": [6,2], "ham-curl": [8,1], "hinge": [8,0], "hinge-two": [5,0], "hinge-trx": [7,0], "side-leg": [4,2], "bridge-march": [5,1], "ham-press": [7,1], "thrust-one": [7,2], "ham-walk": [8,2], "ham-slide": [9,2], "ham-one": [10,2], "nordic-lower": [11,1], "nordic": [12,1],
-  "calf-two": [0,1], "calf-one": [3,2], "bent-calf": [2,0], "shin-raise": [2,1], "pogo": [0,2], "step-calf": [4,2], "calf-lean": [0,0], "calf-step-two": [1,0], "calf-lower": [2,2], "calf-hold": [4,1], "calf-pause": [5,2], "calf-squat": [3,0], "pogo-one": [1,2], "shin-one": [3,1],
-  "quad-set": [0,0], "knee-extend": [0,1], "leg-straight": [1,0], "sit-help": [1,1], "mini-squat": [2,1], "step-low": [4,2], "clam": [0,1], "hip-side": [1,0], "knee-curl": [2,2], "brace": [0,1], "pelvic-tilt": [1,1], "leg-march": [2,1], "blade-squeeze": [0,0], "wrist-hold": [0,1], "wrist-bend": [1,0], "ball-squeeze": [2,2], "tandem": [6,1], "one-stand": [7,0], "tandem-walk": [7,2], "turn-out": [2,1]
-};
 const WHERE = {}, WEB = {}; // WHERE[move] = { branch and level (0 if not in a track), from: its parent in the same region }
 {
-  const ROW = 140, X = [63, 187, 312], wave = [1, 0, 1, 2, 1], up = {};
+  const up = {};
   for (const id in DATA.moves) { WHERE[id] = { branch: "", level: 0, from: "" }; up[id] = DATA.moves[id].from || ""; }
   for (const bid in DATA.branches) DATA.branches[bid].levels.forEach((ms, k, all) => ms.forEach((m, j) => {
     WHERE[m].branch = bid; WHERE[m].level = k + 1;
@@ -1533,24 +1520,37 @@ const WHERE = {}, WEB = {}; // WHERE[move] = { branch and level (0 if not in a t
     WHERE[id].from = a || "";
   }
   for (const mus in DATA.muscles) {
-    const ids = Object.keys(WHERE).filter(m => DATA.moves[m].muscle === mus), cell = {}, spot = {};
-    const put = (m, r, c) => { cell[r + "," + c] = m; spot[m] = [r, c]; };
-    ids.filter(m => LAYOUT[m]).forEach(m => { if (!cell[LAYOUT[m].join()]) put(m, ...LAYOUT[m]); });
-    let left = ids.filter(m => !spot[m]);
-    while (left.length) {
-      const m = left.find(m => !WHERE[m].from || spot[WHERE[m].from]) || left[0]; // parents first
-      const [pr, pc] = spot[WHERE[m].from] || [-1, 1];
-      for (let k = 0; !spot[m]; k++) {
-        const r = k === 1 && pr >= 0 ? pr : pr + Math.max(1, k); // next row, then beside it, then further down
-        const c = [0, 1, 2].filter(c => !cell[r + "," + c] && !(r > pr + 1 && c === pc) && !(r === pr && Math.abs(c - pc) > 1)).sort((a, b) => Math.abs(a - pc) - Math.abs(b - pc))[0];
-        if (c !== undefined) put(m, r, c);
-      }
-      left = left.filter(x => x !== m);
-    }
-    const rows = Math.max(...Object.values(spot).map(p => p[0])) + 1, at = {};
-    ids.forEach(m => { const [r, c] = spot[m]; at[m] = [X[c] + (c === 1 ? ((r * 7) % 3 - 1) * 16 : 0), 150 + r * ROW + [0, 20, -4][(c + r) % 3]]; });
-    WEB[mus] = { ids, at, at0: Object.fromEntries(ids.map(m => [m, [...at[m]]])), spot, h: 120 + rows * ROW };
+    const ids = Object.keys(WHERE).filter(m => DATA.moves[m].muscle === mus); WEB[mus] = { ids, spot: {} };
   }
+}
+/* Where each move sits, worked out for the path you're on: the numbers run down the middle, side skills
+   sit left and right, and nothing easier is ever below something harder. It tries many arrangements and keeps
+   the one where the most side skills sit right by the move they build on. */
+const laid = {}; // the last arrangement of each muscle, so it's only worked out again when the moves change
+function layWeb(mus, path) {
+  const W = WEB[mus], show = W.ids.filter(m => wants(m) || path.includes(m)), key = path + "|" + show, hard = {};
+  if (laid[mus] === key) return;
+  path.forEach((m, i) => hard[m] = Math.max(diffOf[m], i ? hard[path[i - 1]] : 0)); for (const m of show) hard[m] = hard[m] ?? diffOf[m];
+  const bands = [...new Set(show.map(m => hard[m]))].sort((a, b) => a - b).map(d => ({ d, main: path.filter(m => hard[m] === d), side: show.filter(m => hard[m] === d && !path.includes(m)) })), up = m => WHERE[m].from;
+  let seed = 7, best = null; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  for (let run = 0; run < 600; run++) {
+    const spot = {}, last = [], next = [0, 0, 0], wild = run ? 3 : 0; let floor = 0, cost = 0;
+    const put = (m, r, c) => { spot[m] = [r, c]; next[c] = r + 1; last[c] = m; };
+    for (const { d, main, side } of bands) {
+      main.forEach((m, i) => put(m, Math.max(next[1], floor) + (run && rnd() < .5 ? 1 + Math.floor(rnd() * (i ? 3 : 2)) : 0), 1));
+      const mains = Object.keys(spot).filter(m => spot[m][1] === 1), kids = m => side.some(x => !spot[x] && up(x) === m); let left = side;
+      while (left.length) { // the best fit goes next: under the move it builds on, else beside it, else close to a number
+        let pick = null; for (const m of left) { const p = up(m); if (left.includes(p)) continue;
+          for (const c of [0, 2]) { const r = Math.max(next[c], floor), far = r - Math.max(-1, ...mains.map(x => spot[x][0]).filter(x => x <= r)), by = spot[p];
+            const k = !by ? 2 * far : last[c] === p ? r - by[0] - 1 : by[1] === 1 && r >= by[0] && r - by[0] < 3 ? 1 + r - by[0] : 7 + 2 * far, t = k + r * 2 + (last[c] && last[c] !== p && kids(last[c]) ? 4 : 0) + rnd() * wild; if (!pick || t < pick.t) pick = { t, k, m, r, c }; } }
+        put(pick.m, pick.r, pick.c); cost += pick.k; left = left.filter(x => x !== pick.m);
+      }
+      floor = Math.max(floor, ...[...main, ...side].map(m => spot[m][0]));
+    }
+    cost += 3 * floor; if (!best || cost < best.cost) best = { cost, spot, floor };
+  }
+  const spot = W.spot = best.spot; W.ids.filter(m => !spot[m]).forEach((m, i) => spot[m] = [best.floor + 1 + Math.floor(i / 3), i % 3]); // not shown to this person
+  laid[mus] = key;
 }
 // Links arriving from other moves: one dot per requirement, in the color of the
 // region it comes from. Solid means met.
@@ -1563,7 +1563,7 @@ function orbs(id, x) {
   }).join("") + lock + `</svg>`;
 }
 const label = m => `<span>${DATA.moves[m].name.replace(/-/g, "\u2011")}</span>`;
-let spaced = false;
+let tall = null; // label heights
 /* The tree opens as you go, unless state.whole is on. Your level opens every move up to that
    difficulty, so nobody has to log easier moves they're past. One step beyond shows as next. */
 function reveal() { // { move: "open" or "next" } for everything that shows
@@ -1580,28 +1580,39 @@ function reveal() { // { move: "open" or "next" } for everything that shows
   return out;
 }
 function spots(bid, seen) { // where the visible moves of one muscle go, with empty rows closed up
-  const { ids, at, at0, spot, h } = WEB[bid], rows = Math.max(...ids.map(m => spot[m][0])), show = ids.filter(m => seen[m]), out = {}, more = ids.filter(m => !seen[m] && wants(m)).length;
-  const push = []; for (let r = 0; r <= rows; r++) push[r] = Math.max(push[r - 1] || 0, ...ids.filter(m => spot[m][0] === r).map(m => at[m][1] - at0[m][1]));
-  let cut = 0; for (let r = 0; r <= rows; r++) { const row = show.filter(m => spot[m][0] === r); if (row.length) for (const m of row) out[m] = [at[m][0], at[m][1] - cut]; else cut += 140 + (push[r + 1] ?? push[r]) - push[r]; }
-  return { ids: show, at: out, more, h: more ? Math.max(120, ...Object.values(out).map(p => p[1])) + 145 : h - cut };
-}
-function spaceTree() { // names wrap differently on every phone, so measure them here and push rows down until nothing touches
-  const box = document.createElement("div"), all = Object.keys(DATA.moves), tall = {}; box.style.visibility = "hidden";
-  box.innerHTML = all.map(m => `<div class="node">${label(m)}</div>`).join(""); document.body.append(box);
-  all.forEach((m, i) => tall[m] = box.children[i].firstChild.offsetHeight); box.remove();
-  for (const W of Object.values(WEB)) {
-    const end = [0, 0, 0], rows = Math.max(...W.ids.map(m => W.spot[m][0])); let push = 0;
-    for (let r = 0; r <= rows; r++) {
-      const row = W.ids.filter(m => W.spot[m][0] === r), over = m => climbNow[m] ? 44 : reqs(m).length ? 46 : 34; // circle, plus its number or requirement dots
-      push = Math.max(push, ...row.map(m => end[W.spot[m][1]] + 8 - (W.at[m][1] - over(m))));
-      for (const m of row) { W.at[m][1] += push; end[W.spot[m][1]] = W.at[m][1] + (climbNow[m] ? 47 : 41) + tall[m]; }
-    }
-    W.h = Math.max(W.h + push, ...end.map(e => e + 24));
+  if (!tall) { // names wrap differently on every phone, so measure them here
+    tall = {}; const box = document.createElement("div"), all = Object.keys(DATA.moves); box.style.visibility = "hidden";
+    box.innerHTML = all.map(m => `<div class="node">${label(m)}</div>`).join(""); document.body.append(box);
+    all.forEach((m, i) => tall[m] = box.children[i].firstChild.offsetHeight); box.remove();
   }
-  spaced = true;
+  const { ids, spot } = WEB[bid], show = ids.filter(m => seen[m]), at = {}, more = ids.filter(m => !seen[m] && wants(m)).length, end = [0, 0, 0], over = m => climbNow[m] ? 44 : reqs(m).length ? 46 : 34; // circle, plus its number or requirement dots
+  let y = 150;
+  for (const r of [...new Set(show.map(m => spot[m][0]))].sort((a, b) => a - b)) { // push each row down until nothing touches
+    const row = show.filter(m => spot[m][0] === r), dy = c => [0, 20, -4][(c + r) % 3];
+    y = Math.max(y, ...row.map(m => end[spot[m][1]] + 8 + over(m) - dy(spot[m][1])));
+    for (const m of row) { const c = spot[m][1]; at[m] = [[63, 187, 312][c] + (c === 1 ? ((r * 7) % 3 - 1) * 16 : 0), y + dy(c)]; end[c] = at[m][1] + (climbNow[m] ? 47 : 41) + tall[m]; }
+    y += 140;
+  }
+  return { ids: show, at, more, h: Math.max(120, ...end) + (more ? 90 : 24) };
+}
+/* What each move's line comes from. The numbers join up as one path. A side skill hangs off the move it
+   builds on. When that line would run through or across something, it comes from the closest number above
+   it, or else the move straight above. */
+function linksOf(ids, at, path) {
+  const out = {}, done = [], hub = [187, 34], on = path.filter(m => at[m]), end = m => m ? at[m] : hub;
+  const turn = (a, b, p) => Math.sign((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])), cuts = (a, b, c, d) => turn(a, b, c) * turn(a, b, d) < 0 && turn(c, d, a) * turn(c, d, b) < 0;
+  const gap = (a, b, p) => { const dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(a[0] + t * dx - p[0], a[1] + t * dy - p[1]); };
+  const add = (m, from) => { out[m] = from; done.push([from, m]); };
+  on.forEach((m, i) => add(m, i ? on[i - 1] : ""));
+  const messy = (m, f) => ids.filter(x => x !== m && x !== f && gap(end(f), at[m], at[x]) < 40).length + done.filter(([a, b]) => a !== f && a !== m && b !== f && cuts(end(f), at[m], end(a), at[b])).length + Math.max(0, Math.hypot(end(f)[0] - at[m][0], end(f)[1] - at[m][1]) - 400) / 200;
+  for (const m of ids.filter(m => !(m in out)).sort((a, b) => at[a][1] - at[b][1])) {
+    const own = at[WHERE[m].from] && at[WHERE[m].from][1] < at[m][1] + 30 ? WHERE[m].from : "", near = on.filter(x => at[x][1] < at[m][1] + 30).reverse().slice(0, 3), over = ids.filter(x => x !== m && at[x][1] < at[m][1] && at[x][0] === at[m][0]).sort((a, b) => at[b][1] - at[a][1])[0], all = [own, ...near.filter(x => x !== own), ...(over && over !== own ? [over] : [])];
+    const can = all.filter(f => f || all.length < 2); add(m, can.map(f => [messy(m, f), f]).sort((a, b) => a[0] - b[0])[0][1]);
+  }
+  return out;
 }
 function drawTree() {
-  const paths = climbs(); if (!spaced) spaceTree();
+  const paths = climbs(); for (const m in WEB) layWeb(m, paths[m]);
   const all = Object.keys(WHERE), rarest = all.filter(m => rankOf(m) && !soft(m)).sort((a, b) => RARITY[a][rankOf(a) - 1] - RARITY[b][rankOf(b) - 1])[0], seen = reveal(), shown = all.filter(m => seen[m]), todo = Object.keys(DATA.branches).filter(id => !state.branches[id].level), score = ids => ids.filter(m => rankOf(m)).length;
   $("tree").innerHTML = `<h1>Skill Tree</h1><p class="soft">${state.whole ? `${score(all)} of ${shown.length} moves ranked. Tap a move to learn it and log a set. Numbers are the path through each muscle, easiest first. A padlock means a move needs strength from other moves first, and its dots fill in as you meet each one.` : `${shown.filter(m => seen[m] === "open").length} moves open, ${score(all)} ranked. Tap one to learn it and log a set. Numbers are the path through each muscle, easiest first. Dim ones come next, and more appear as you get stronger.`}</p>
     ${rarest && !plain() ? `<button class="best" data-open="${rarest}"><span>Your rarest skill</span><b>${DATA.moves[rarest].name}</b><span class="rare">${rarity(rarest, rankOf(rarest))}</span></button>` : ""}
@@ -1611,10 +1622,10 @@ function drawTree() {
       const { ids, at, h, more } = spots(bid, seen);
       const b = DATA.muscles[bid], top = Math.max(...ids.map(rankOf)), tag = `data-fold="${bid}" aria-expanded="${state.tree.includes(bid)}"`;
       if (!state.tree.includes(bid)) return `<section class="fold" id="web-${bid}" style="--c:${b.color}"><button ${tag}>${svg("badge", badge(top))}<span><b>${b.name}</b><span class="soft">${state.whole ? `${score(ids)} of ${ids.length} ranked` : `${ids.filter(m => seen[m] === "open").length} open, ${score(ids)} ranked`}${top ? `. Best: ${rankName(top)}` : ""}</span></span><i></i></button></section>`;
-      let lines = "", nodes = "";
+      let lines = "", nodes = ""; const link = linksOf(ids, at, paths[bid]);
       for (const m of ids) {
-        const w = WHERE[m], [x, y] = at[m], [px, py] = w.from && at[w.from] || [187, 34], next = seen[m] === "next", r = rankOf(m);
-        const n = climbNow[m], main = n > 0, far = reached(paths[bid]), lit = main ? n <= far : r > 0, here = main && n === far;
+        const n = climbNow[m], from = link[m], [x, y] = at[m], [px, py] = from && at[from] || [187, 34], next = seen[m] === "next", r = rankOf(m); // the numbers join up as one path; the rest hang off the move they build on
+        const main = n > 0, far = reached(paths[bid]), lit = main ? n <= far : r > 0, here = main && n === far;
         const bow = (x - px) * .18, mx = (px + x) / 2 + (y === py ? 0 : bow), my = (py + y) / 2 - (y === py ? 14 : bow * .4), c = lit ? b.color : "#4a5a51";
         // the arrow sits at the middle of the curve, pointing at the harder move
         const ax = (px + 2 * mx + x) / 4, ay = (py + 2 * my + y) / 4, deg = Math.atan2(y - py, x - px) * 180 / Math.PI;
@@ -1959,7 +1970,7 @@ function setPaths(keep) { // keep: stay as close as possible to the moves you're
     if (keep && was[id]) { const same = L.findIndex(ms => ms.includes(was[id][0])); to = same >= 0 ? same + 1 : Math.max(1, L.filter(ms => hard(ms) <= hard(was[id])).length); }
     if (to !== st.level) Object.assign(st, { level: to, since: new Date().toISOString(), stay: "" });
   }
-  spaced = false;
+  tall = null;
   const T = state.test; if (T && !(DATA.branches[T.id].levels[T.level - 1] || [])[T.pick]) state.test = null;
 }
 function gentler(id, taken = []) { // the nearest easier move in the same part of the tree
