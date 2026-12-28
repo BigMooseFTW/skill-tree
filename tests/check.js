@@ -24,6 +24,9 @@ let bad = 0; const ok = (n, c) => { console.log(c ? "PASS" : "FAIL", n); if (!c)
 
   ok("every locked move can eventually be reached", await p.evaluate(() => { const done = new Set(); let grew = true; while (grew) { grew = false; for (const id in DATA.moves) if (!done.has(id) && Object.keys(DATA.moves[id].needs || {}).every(x => done.has(x))) { done.add(id); grew = true; } } return done.size === Object.keys(DATA.moves).length; }));
 
+  ok("rarity covers every move and never gets more common", await p.evaluate(() => Object.keys(DATA.moves).every(m => RARITY[m] && RARITY[m].length === 15 && RARITY[m].every((n, i, a) => n > 0 && n <= 100 && (!i || n <= a[i - 1]))) && Object.keys(RARITY).length === Object.keys(DATA.moves).length));
+  ok("rarity wording", await p.evaluate(() => rarity("push-floor", 3) === "78% can do this" && rarity("push-floor", 10) === "Top 12%" && rarity("push-floor", 13) === "Top 2.5%" && rarity("push-floor", 15) === "1 in 200" && Object.keys(DATA.moves).every(m => RARITY[m].every((n, i) => !/NaN|undefined|1 in 1\d\d\d\d\d\d/.test(rarity(m, i + 1))))));
+
   // saves
   await set(JSON.stringify({ v: 1, since: "2026-12-28T13:05:00.000Z", opens: 4, gear: { trx: false, bar: true, wall: true, floor: true }, branches: { push: { level: 3, hits: 0 } } }));
   await p.reload(); let s = await st();
@@ -39,7 +42,7 @@ let bad = 0; const ok = (n, c) => { console.log(c ? "PASS" : "FAIL", n); if (!c)
   ok("tree fits 375px", await fits());
   ok("tap targets at least 44px", await p.evaluate(() => [...document.querySelectorAll("#tree button")].every(x => { const r = x.getBoundingClientRect(); return r.width >= 44 && r.height >= 44; })));
   await p.click('[data-open="push-floor"]'); await p.fill("#count", "10"); await p.click("#logit");
-  ok("rank up shown", (await p.textContent("#rankup")).includes("Bronze III")); await p.click("#onward");
+  ok("rank up shown", (await p.textContent("#rankup")).includes("Bronze III")); ok("rank up shows how rare it is", (await p.textContent("#rankup")).includes("78% can do this") && (await p.textContent("#rankup")).includes("Silver I, 68% can do this")); await p.click("#onward"); ok("sheet shows it too", (await p.textContent("#sheet .target")).includes("78% can do this"));
   await p.fill("#count", "4"); await p.click("#logit"); ok("lower result keeps best", (await st()).bests["push-floor"].one === 10);
   await p.fill("#count", "2.5"); await p.click("#logit"); ok("bad number refused", (await p.textContent("#logmsg")).includes("whole number"));
   await p.fill("#count", "10"); await p.click('[data-sets="3"]'); await p.click("#logit"); ok("3x10 gives Silver III", (await p.textContent("#rankName")) === "Silver III"); await p.click("#onward");

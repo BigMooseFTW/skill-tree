@@ -11,5 +11,6 @@ A personal calisthenics tracker in one file, `index.html`. No frameworks, build 
 - Ranks and levels are separate. A rank comes from your best result on one move: a single set, or the same number in all 3 sets. A level opens after hitting the target in 2 separate sessions.
 - Data is saved in the browser's localStorage under `skilltree.save`, with a version number. It stays on that device, in that browser.
 - To add a move: give it an entry in `DATA.moves` and a drawing in `FIGURES`, then run `node tools/layout.js` to tidy the tree.
+- `RARITY` holds the Top X% for each rank. Most of it is extrapolated; `research/rarity.js` lists the sources. Redo it if a rank ladder changes.
 - `research/moves-library.js` is the researched source for the side skills, with where each number came from.
 - Checks: `node tests/check.js` (needs Playwright).
