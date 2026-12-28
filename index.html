@@ -54,6 +54,10 @@ dialog::backdrop{background:#000b}
 .pair{display:flex;gap:8px;margin-top:12px}
 .pair button{flex:1;min-height:50px;border-radius:12px;background:#2a3831;font-weight:600;font-size:16px;line-height:1.15;padding:4px 8px}
 .pair [aria-pressed=true]{background:var(--ink);color:#0d1411}
+.full{height:100dvh;max-height:none;border-radius:0;background:var(--bg)}
+.full .scrolls{flex:1;padding-top:calc(18px + env(safe-area-inset-top))}
+.note{background:#3a3115;border-radius:14px;padding:10px 14px;margin:12px 0}.note .big{margin:8px 0 4px}
+.swaps{list-style:none;padding:0!important}.swaps li{padding:12px 0;border-top:1px solid #2c3a33}.swaps b{font:800 20px/1.1 var(--head)}.swaps span{display:block}
 .log{background:#0f1713;border-radius:16px;padding:16px;margin-top:14px}
 .count{display:flex;align-items:center;gap:10px;margin:12px 0}
 .count button{flex:none;width:72px;height:72px;border-radius:16px;background:#2a3831;font-size:36px;font-weight:700}
@@ -94,6 +98,7 @@ nav [aria-current]{color:#17130a;background:var(--go)}
 <dialog id="sheet" aria-labelledby="sheetName"><div class="scrolls"></div>
   <div class="foot"><button id="down">Easier</button><button id="close" class="go">Close</button><button id="up">Harder</button></div>
 </dialog>
+<dialog id="test" class="full" aria-labelledby="testName"><div id="testBody" class="scrolls"></div><div id="testFoot" class="foot"></div></dialog>
 <dialog id="rankup" aria-labelledby="rankName"></dialog>
 <script>
 /* =====================================================================
@@ -108,11 +113,15 @@ nav [aria-current]{color:#17130a;background:var(--go)}
    targets   what counts as hitting a target. sets x reps, or sets x secs.
    branches  each has "levels", easiest first. A level is a list of move
              ids, so ["trx-curl-tall","calf-two"] means both moves.
+   placing   the pass mark in a placement test, for each target type.
    start     the level a branch starts at. null = needs a placement test.
    moves     name    what you see
              target  a key from "targets", which also picks its ladder
              side    true if the target is for each side
-             gear    ids of the gear it needs (wall and floor count too)
+             gear    ids of the gear it needs. "floor" means room to lie down
+                     or do push-ups; standing moves don't need it.
+             swap    what to do instead when gear is missing, best first.
+                     No swap, or none that fits, means the move is skipped.
              cues    two or three short form reminders
              The how-to figure for a move is drawn in FIGURES, same id.
    ===================================================================== */
@@ -144,6 +153,7 @@ const DATA = {
     hold:   { sets: 3, secs: 30 },
     heavy:  { sets: 3, reps: 5 }      // pull-ups, chin-ups and lowering
   },
+  placing: { reps: 8, hold: 30, heavy: 5 },
   branches: {
     push: { name: "Push", start: 3, levels: [["push-wall"], ["push-raised"], ["push-floor"], ["push-feetup"], ["push-trx"]] },
     pull: { name: "Pull", start: null, levels: [["row-tall"], ["row-lean"], ["row-low"], ["pull-lower"], ["pull-up"]] },
@@ -152,40 +162,47 @@ const DATA = {
     arms: { name: "Arms & Calves", start: null, levels: [["curl-tall", "calf-two"], ["triceps", "calf-slow"], ["curl-lean", "calf-one"], ["dead-hang", "calf-one-slow"], ["chin-up", "towel-hang"]] }
   },
   moves: {
-    "push-wall":   { name: "Wall push-up", target: "reps", gear: ["wall"], cues: ["Hands at chest height, feet a step back.", "Keep one straight line from head to heels.", "Bring your chest to the wall, then press away."] },
-    "push-raised": { name: "Hands-raised push-up", target: "reps", gear: ["floor"], cues: ["Use something heavy that can't slide.", "Squeeze your glutes so your hips don't sag.", "Lower your chest to the edge."] },
-    "push-floor":  { name: "Floor push-up", target: "reps", gear: ["floor"], cues: ["Hands just wider than your shoulders.", "Elbows point back at an angle, not straight out.", "Chest close to the floor, then lock out."] },
-    "push-feetup": { name: "Feet-up push-up", target: "reps", gear: ["floor"], cues: ["Put your feet on something that can't slide.", "Brace so your lower back stays flat.", "Lower under control; don't dive."] },
-    "push-trx":    { name: "TRX push-up", target: "reps", gear: ["trx", "floor"], cues: ["Check the anchor before you load it.", "Hold the handles still before each rep.", "Step your feet back to make it harder."] },
+    "push-wall":   { name: "Wall push-up", target: "reps", gear: ["wall"], swap: ["push-raised"], cues: ["Hands at chest height, feet a step back.", "Keep one straight line from head to heels.", "Bring your chest to the wall, then press away."] },
+    "push-raised": { name: "Hands-raised push-up", target: "reps", gear: ["floor"], swap: ["push-wall"], cues: ["Use something heavy that can't slide.", "Squeeze your glutes so your hips don't sag.", "Lower your chest to the edge."] },
+    "push-floor":  { name: "Floor push-up", target: "reps", gear: ["floor"], swap: ["push-wall"], cues: ["Hands just wider than your shoulders.", "Elbows point back at an angle, not straight out.", "Chest close to the floor, then lock out."] },
+    "push-feetup": { name: "Feet-up push-up", target: "reps", gear: ["floor"], swap: ["push-wall"], cues: ["Put your feet on something that can't slide.", "Brace so your lower back stays flat.", "Lower under control; don't dive."] },
+    "push-trx":    { name: "TRX push-up", target: "reps", gear: ["trx", "floor"], swap: ["push-feetup"], cues: ["Check the anchor before you load it.", "Hold the handles still before each rep.", "Step your feet back to make it harder."] },
 
-    "row-tall":    { name: "TRX row, standing tall", target: "reps", gear: ["trx"], cues: ["Lean back slightly with straight arms.", "Pull your elbows past your ribs.", "Keep your body in one straight line."] },
-    "row-lean":    { name: "TRX row, leaning back", target: "reps", gear: ["trx"], cues: ["Walk your feet forward to lean further.", "Start each pull with your shoulder blades.", "Don't let your hips drop."] },
-    "row-low":     { name: "TRX row, near horizontal", target: "reps", gear: ["trx", "floor"], cues: ["Set up almost flat, heels on the floor.", "Keep your hips up the whole time.", "Pull the handles to your lower chest."] },
-    "pull-lower":  { name: "Slow pull-up lowering", target: "heavy", gear: ["bar"], cues: ["Step up so your chin starts over the bar.", "Take about 5 seconds to lower.", "Step back up for each rep; don't pull."] },
-    "pull-up":     { name: "Pull-up", target: "heavy", gear: ["bar"], cues: ["Palms face away from you.", "Pull your elbows down to your sides.", "Chin over the bar, then lower all the way."] },
+    "row-tall":    { name: "TRX row, standing tall", target: "reps", gear: ["trx"], swap: ["scap-pull", "prone-pull"], cues: ["Lean back slightly with straight arms.", "Pull your elbows past your ribs.", "Keep your body in one straight line."] },
+    "row-lean":    { name: "TRX row, leaning back", target: "reps", gear: ["trx"], swap: ["scap-pull", "prone-pull"], cues: ["Walk your feet forward to lean further.", "Start each pull with your shoulder blades.", "Don't let your hips drop."] },
+    "row-low":     { name: "TRX row, near horizontal", target: "reps", gear: ["trx", "floor"], swap: ["scap-pull", "prone-pull"], cues: ["Set up almost flat, heels on the floor.", "Keep your hips up the whole time.", "Pull the handles to your lower chest."] },
+    "pull-lower":  { name: "Slow pull-up lowering", target: "heavy", gear: ["bar"], swap: ["row-low", "prone-pull"], cues: ["Step up so your chin starts over the bar.", "Take about 5 seconds to lower.", "Step back up for each rep; don't pull."] },
+    "pull-up":     { name: "Pull-up", target: "heavy", gear: ["bar"], swap: ["row-low", "prone-pull"], cues: ["Palms face away from you.", "Pull your elbows down to your sides.", "Chin over the bar, then lower all the way."] },
 
-    "wall-sit":    { name: "Wall sit", target: "hold", gear: ["wall"], cues: ["Back flat against the wall.", "Thighs level, knees over your ankles.", "Keep breathing."] },
-    "squat-trx":   { name: "TRX squat", target: "reps", gear: ["trx"], cues: ["Hold the straps lightly for balance.", "Sit back and down, heels planted.", "Drive up through your whole foot."] },
-    "split-squat": { name: "Split squat", target: "reps", side: true, gear: ["floor"], cues: ["Take a long step and keep it.", "Lower your back knee straight down.", "Push up through your front heel."] },
-    "split-trx":   { name: "TRX rear-foot-up split squat", target: "reps", side: true, gear: ["trx"], cues: ["Rest the top of your back foot in the strap.", "Keep your weight on the front leg.", "Stay near a wall in case you wobble."] },
-    "one-leg":     { name: "TRX-assisted one-leg squat", target: "reps", side: true, gear: ["trx"], cues: ["Hold one leg out in front.", "Use the straps only as much as you need.", "Go only as low as you can control."] },
+    "wall-sit":    { name: "Wall sit", target: "hold", gear: ["wall"], swap: ["squat-body"], cues: ["Back flat against the wall.", "Thighs level, knees over your ankles.", "Keep breathing."] },
+    "squat-trx":   { name: "TRX squat", target: "reps", gear: ["trx"], swap: ["squat-body"], cues: ["Hold the straps lightly for balance.", "Sit back and down, heels planted.", "Drive up through your whole foot."] },
+    "split-squat": { name: "Split squat", target: "reps", side: true, gear: [], cues: ["Take a long step and keep it.", "Lower your back knee straight down.", "Push up through your front heel."] },
+    "split-trx":   { name: "TRX rear-foot-up split squat", target: "reps", side: true, gear: ["trx"], swap: ["split-squat"], cues: ["Rest the top of your back foot in the strap.", "Keep your weight on the front leg.", "Stay near a wall in case you wobble."] },
+    "one-leg":     { name: "TRX-assisted one-leg squat", target: "reps", side: true, gear: ["trx"], swap: ["split-squat"], cues: ["Hold one leg out in front.", "Use the straps only as much as you need.", "Go only as low as you can control."] },
 
     "dead-bug":    { name: "Dead bug", target: "reps", side: true, gear: ["floor"], cues: ["Press your lower back into the floor.", "Reach the opposite arm and leg away.", "Move slowly and breathe out as you reach."] },
     "plank":       { name: "Plank", target: "hold", gear: ["floor"], cues: ["Elbows under your shoulders.", "Squeeze your glutes and brace.", "Don't let your hips sag or pike."] },
     "side-plank":  { name: "Side plank", target: "hold", side: true, gear: ["floor"], cues: ["Elbow under your shoulder.", "Stack your feet and lift your hips.", "Keep your chest open."] },
-    "knee-raise":  { name: "Hanging knee raise", target: "reps", gear: ["bar"], cues: ["Start from a still hang.", "Curl your knees up toward your chest.", "Lower slowly so you don't swing."] },
-    "leg-raise":   { name: "Hanging leg raise", target: "reps", gear: ["bar"], cues: ["Keep your legs as straight as you can.", "Lift to hip height or higher.", "Lower slowly so you don't swing."] },
+    "knee-raise":  { name: "Hanging knee raise", target: "reps", gear: ["bar"], swap: ["dead-bug"], cues: ["Start from a still hang.", "Curl your knees up toward your chest.", "Lower slowly so you don't swing."] },
+    "leg-raise":   { name: "Hanging leg raise", target: "reps", gear: ["bar"], swap: ["leg-lift"], cues: ["Keep your legs as straight as you can.", "Lift to hip height or higher.", "Lower slowly so you don't swing."] },
 
     "curl-tall":   { name: "TRX curl, standing tall", target: "reps", gear: ["trx"], cues: ["Palms up, elbows at shoulder height.", "Bend only at the elbows.", "Bring your hands toward your forehead."] },
-    "calf-two":    { name: "Two-leg calf raise", target: "reps", gear: ["floor"], cues: ["Press through the balls of your feet.", "Pause at the top.", "Lower all the way down."] },
-    "triceps":     { name: "TRX triceps extension", target: "reps", gear: ["trx"], cues: ["Face away from the anchor and lean in.", "Bend at the elbows, hands toward your forehead.", "Press out until your arms are straight."] },
-    "calf-slow":   { name: "Slow calf raise", target: "reps", gear: ["floor"], cues: ["Rise for 2 seconds.", "Pause for 1 second at the top.", "Lower for 3 seconds."] },
+    "calf-two":    { name: "Two-leg calf raise", target: "reps", gear: [], cues: ["Press through the balls of your feet.", "Pause at the top.", "Lower all the way down."] },
+    "triceps":     { name: "TRX triceps extension", target: "reps", gear: ["trx"], swap: ["push-close"], cues: ["Face away from the anchor and lean in.", "Bend at the elbows, hands toward your forehead.", "Press out until your arms are straight."] },
+    "calf-slow":   { name: "Slow calf raise", target: "reps", gear: [], cues: ["Rise for 2 seconds.", "Pause for 1 second at the top.", "Lower for 3 seconds."] },
     "curl-lean":   { name: "TRX curl, leaning back", target: "reps", gear: ["trx"], cues: ["Walk your feet forward to lean further.", "Keep your elbows high.", "Lower slowly to straight arms."] },
-    "calf-one":    { name: "One-leg calf raise", target: "reps", side: true, gear: ["wall"], cues: ["Fingertips on the wall for balance.", "Keep your standing knee nearly straight.", "Rise as high as you can."] },
+    "calf-one":    { name: "One-leg calf raise", target: "reps", side: true, gear: ["wall"], swap: ["calf-two"], cues: ["Fingertips on the wall for balance.", "Keep your standing knee nearly straight.", "Rise as high as you can."] },
     "dead-hang":   { name: "Longer dead hang", target: "hold", gear: ["bar"], cues: ["Wrap your thumbs around the bar.", "Keep your shoulders lightly engaged.", "Step down when your grip goes; don't drop."] },
-    "calf-one-slow": { name: "Slow one-leg calf raise", target: "reps", side: true, gear: ["wall"], cues: ["Fingertips on the wall for balance.", "Up for 2 seconds, pause, down for 3.", "Use a full range on every rep."] },
-    "chin-up":     { name: "Chin-up", target: "heavy", gear: ["bar"], cues: ["Palms face you.", "Pull your chest toward the bar.", "Lower all the way to straight arms."] },
-    "towel-hang":  { name: "Towel hang", target: "hold", gear: ["bar"], cues: ["Loop two strong towels over the bar.", "Test them with part of your weight first.", "Squeeze hard and keep breathing."] }
+    "calf-one-slow": { name: "Slow one-leg calf raise", target: "reps", side: true, gear: ["wall"], swap: ["calf-slow"], cues: ["Fingertips on the wall for balance.", "Up for 2 seconds, pause, down for 3.", "Use a full range on every rep."] },
+    "chin-up":     { name: "Chin-up", target: "heavy", gear: ["bar"], swap: ["curl-lean"], cues: ["Palms face you.", "Pull your chest toward the bar.", "Lower all the way to straight arms."] },
+    "towel-hang":  { name: "Towel hang", target: "hold", gear: ["bar"], cues: ["Loop two strong towels over the bar.", "Test them with part of your weight first.", "Squeeze hard and keep breathing."] },
+
+    // stand-ins: only used as swaps, so they aren't on the tree
+    "scap-pull":   { name: "Shoulder-blade pull-up", target: "reps", gear: ["bar"], cues: ["Hang with straight arms.", "Pull your shoulder blades down without bending your elbows.", "Lower back to a full hang."] },
+    "prone-pull":  { name: "Face-down floor pull", target: "reps", gear: ["floor"], cues: ["Lie face down with your arms overhead.", "Lift your chest slightly and pull your elbows to your ribs.", "Squeeze your shoulder blades, then reach out again."] },
+    "squat-body":  { name: "Bodyweight squat", target: "reps", gear: [], cues: ["Feet about shoulder width.", "Sit back and down, heels planted.", "Drive up through your whole foot."] },
+    "leg-lift":    { name: "Lying leg raise", target: "reps", gear: ["floor"], cues: ["Press your lower back into the floor.", "Lift your legs until they point up.", "Lower only as far as your back stays flat."] },
+    "push-close":  { name: "Close-hands wall push-up", target: "reps", gear: ["wall"], cues: ["Hands close together at chest height.", "Keep your elbows near your ribs.", "Press until your arms are straight."] }
   }
 };
 
@@ -232,7 +249,12 @@ const FIGURES = {
   "dead-hang":   { p: hang(57, [94, 149]), q: hang(57.6, [97, 149]), bar: 1, floor: 1, hold: 1 },
   "calf-one-slow": { p: body(95, 105.1, 0, [131, 80], [95, 157], { toe: [105, 161], g: [76, 141] }), q: body(98, 95.1, 0, [131, 74], [98, 147], { toe: [105, 161], g: [79, 131] }), wall: 134, floor: 1, s: 6 },
   "chin-up":     { p: hang(58, [92, 147]), q: hang(30, [92, 119]), bar: 1, floor: 1 },
-  "towel-hang":  { p: hang(82, [80, 158], { a: [103, 43] }), q: hang(82.6, [82, 158], { a: [103, 43] }), bar: 1, towel: 1, floor: 1, hold: 1 }
+  "towel-hang":  { p: hang(82, [80, 158], { a: [103, 43] }), q: hang(82.6, [82, 158], { a: [103, 43] }), bar: 1, towel: 1, floor: 1, hold: 1 },
+  "scap-pull":   { p: hang(58, [96, 150]), q: hang(52, [96, 144]), bar: 1, floor: 1 },
+  "prone-pull":  { p: { hip: [90, 156], sh: [130, 155], a: [168, 153], f: [38, 158], e: -1 }, q: { hip: [90, 156], sh: [129.5, 149], a: [140, 143], f: [38, 158] }, floor: 1, low: 1 },
+  "squat-body":  { p: body(95, 106, 0, [133, 74], [95, 158]), q: body(76, 134, 28, [130, 90], [95, 158]), floor: 1 },
+  "leg-lift":    { p: { hip: [112, 153], sh: [72, 153], a: [108, 160], f: [163, 150] }, q: { hip: [112, 153], sh: [72, 153], a: [108, 160], f: [118, 102] }, floor: 1, polar: 1, low: 1 },
+  "push-close":  { p: line(85, 158, 75, [148, 72]), q: line(85, 158, 60, [148, 78]), wall: 150, floor: 1 }
 };
 
 const mix = (a, b, t) => a + (b - a) * t;
@@ -316,6 +338,8 @@ function tidy(s) { // fill in anything missing, so new moves or gear never break
     const b = obj(br[id]), max = DATA.branches[id].levels.length;
     out.branches[id] = { level: Number.isInteger(b.level) && b.level >= 1 && b.level <= max ? b.level : DATA.branches[id].start, hits: b.hits === 1 || b.hits === 2 ? b.hits : 0 };
   }
+  const t = obj(s.test), max = DATA.branches[t.id] ? DATA.branches[t.id].levels.length : 0;
+  out.test = Number.isInteger(t.level) && t.level >= 1 && t.level <= max && DATA.branches[t.id].levels[t.level - 1][t.pick] ? { id: t.id, level: t.level, pick: t.pick, passed: Number(t.passed) || 0, failed: Number(t.failed) || 0, place: Number.isInteger(t.place) && t.place >= 1 && t.place <= max ? t.place : 0 } : null;
   const bests = obj(s.bests), num = x => Number.isInteger(x) && x > 0 && x < 1000 ? x : 0;
   for (const id in bests) if (DATA.moves[id]) out.bests[id] = { one: num(obj(bests[id]).one), three: num(obj(bests[id]).three) };
   return out;
@@ -380,6 +404,8 @@ function goal(m) {
   const t = DATA.targets[m.target];
   return `${t.sets} x ${t.secs ? t.secs + " sec" : t.reps + " reps"}${m.side ? " each side" : ""}`;
 }
+// what you'd really do for a move with today's gear: itself, a swap, or null to skip
+const doable = id => missing(DATA.moves[id]).length ? (DATA.moves[id].swap || []).find(x => !missing(DATA.moves[x]).length) || null : id;
 const missing = m => m.gear.filter(g => !state.gear[g]).map(g => DATA.gear[g].name);
 
 function drawTree() {
@@ -397,26 +423,35 @@ function drawTree() {
     });
     nodes += `<div class="name" style="left:${x / W * 100}%;top:${(top[1] - 33) / H * 100}%">${b.name}</div>`;
   });
-  const all = Object.keys(DATA.moves), ranked = all.filter(m => rankOf(m)).length;
+  const all = Object.values(DATA.branches).flatMap(b => b.levels.flat()), todo = ids.filter(id => !state.branches[id].level), ranked = all.filter(m => rankOf(m)).length;
   $("tree").innerHTML = `<h1>Skill Tree</h1><p class="soft">${ranked} of ${all.length} moves ranked. Tap any badge to see the move and log a set.</p>
+    ${todo.length ? `<button class="big" data-test="${todo[0]}">${state.test ? "Resume your placement test" : `Find my level: ${DATA.branches[todo[0]].name}`}</button>` : ""}
     <div id="map">${svg("", lines, `0 0 ${W} ${H}`)}${nodes}</div>
     <p class="soft">The yellow ring marks your level in each branch.</p>
-    <ul class="rows">${ids.map(id => { const st = state.branches[id], b = DATA.branches[id], l = st.level || 1, ms = b.levels[l - 1]; return `<li><button data-open="${id}:${l}">${svg("badge", badge(nodeRank(ms), l, !st.level))}<span><b>${b.name}: ${st.level ? "Level " + l : "Not placed yet"}</b><span class="soft">${st.level ? ms.map(m => `${DATA.moves[m].name}, ${rankName(rankOf(m))}`).join("<br>") : "Placement test comes next"}</span></span></button></li>`; }).join("")}</ul>`;
+    <ul class="rows">${ids.map(id => { const st = state.branches[id], b = DATA.branches[id], l = st.level || 1, ms = b.levels[l - 1]; return `<li><button ${st.level ? `data-open="${id}:${l}"` : `data-test="${id}"`}>${svg("badge", badge(nodeRank(ms), l, !st.level))}<span><b>${b.name}: ${st.level ? "Level " + l : "Not placed yet"}</b><span class="soft">${st.level ? ms.map(m => `${DATA.moves[m].name}, ${rankName(rankOf(m))}`).join("<br>") : "Tap to take the placement test"}</span></span></button></li>`; }).join("")}</ul>`;
 }
 function drawMoves() {
   $("moves").innerHTML = `<h1>Moves</h1>` + Object.entries(DATA.branches).map(([id, b]) => `<h2 style="margin-top:26px">${b.name}</h2><ul class="rows" style="margin-top:8px">` +
     b.levels.flatMap((ms, k) => ms.map((m, j) => `<li><button data-open="${id}:${k + 1}:${j}">${svg("pic", drawFigure(m, FIGURES[m].slow ? .2 : 1), view(m))}<span><b>${DATA.moves[m].name}</b><span class="soft">Level ${k + 1}, ${rankName(rankOf(m))}</span></span></button></li>`)).join("") + `</ul>`).join("");
 }
+function swapList() {
+  const rows = Object.values(DATA.branches).flatMap(b => b.levels.flatMap((ms, k) => ms.filter(m => doable(m) !== m).map(m => {
+    const to = doable(m), why = missing(DATA.moves[m]).join(" and ");
+    return `<li><b>${DATA.moves[m].name}</b><span>${to ? `Swapped for ${DATA.moves[to].name}` : "Skipped. Nothing you have is a safe match"}</span><span class="soft">${b.name} level ${k + 1}, needs ${why}</span></li>`;
+  })));
+  return `<h2 style="margin-top:32px">Swaps</h2>` + (rows.length ? `<p>${rows.length} of your moves change with this gear.</p><ul class="swaps">${rows.join("")}</ul>` : `<p>You have gear for every move, so nothing is swapped.</p>`);
+}
 function drawGear() {
   const day = new Date(state.since).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
-  $("gear").innerHTML = `<h1>My gear</h1><p class="soft">Tick what you have today.</p>` +
-    Object.entries(DATA.gear).map(([id, g]) => `<button class="gear" role="switch" data-gear="${id}" aria-checked="${state.gear[id]}">${g.name}<i></i></button>`).join("") +
+  $("gear").innerHTML = `<h1>My gear</h1><p class="soft">Switch off anything you don't have today.</p>` +
+    Object.entries(DATA.gear).map(([id, g]) => `<button class="gear" role="switch" data-gear="${id}" aria-checked="${state.gear[id]}">${g.name}<i></i></button>`).join("") + `<div id="swaps">${swapList()}</div>` +
     `<h2 style="margin-top:32px">Saved data</h2><p>${canSave ? `Opened ${state.opens} ${state.opens === 1 ? "time" : "times"} since ${day}.` : "Saving is off."}</p><p class="soft">If that number goes back to 1, your phone cleared the app's data.</p>`;
 }
 
+const shown = () => open.sub || DATA.branches[open.id].levels[open.level - 1][open.pick];
 let open = null; // what the sheet is showing: { id, level, pick, sets, n }
 function showSheet(keep) {
-  const { id, level, pick } = open, b = DATA.branches[id], st = state.branches[id], ids = b.levels[level - 1], mid = ids[pick], m = DATA.moves[mid], gone = missing(m);
+  const { id, level, pick } = open, b = DATA.branches[id], st = state.branches[id], ids = b.levels[level - 1], mid = shown(), m = DATA.moves[mid], gone = missing(m);
   const r = rankOf(mid), best = state.bests[mid], L = ladder(mid), box = document.querySelector(".scrolls"), at = keep ? box.scrollTop : 0;
   if (!keep) { open.sets = 1; open.n = DATA.targets[m.target].reps || DATA.targets[m.target].secs; }
   const how = !st.level ? "This branch needs a placement test before you have a level."
@@ -427,17 +462,19 @@ function showSheet(keep) {
     ${ids.length > 1 ? `<div class="pair">${ids.map((x, i) => `<button data-pick="${i}" aria-pressed="${i === pick}">${DATA.moves[x].name}</button>`).join("")}</div>` : ""}
     <svg class="stage" viewBox="${view(mid)}" role="img" aria-label="Animated figure showing the ${m.name}"></svg>
     <ul>${m.cues.map(c => `<li>${c}</li>`).join("")}</ul>
-    ${gone.length ? `<p><strong>Needs ${gone.join(" and ")}, which you've switched off.</strong></p>` : ""}
+    ${open.sub ? `<div class="note"><p>Stand-in for ${nameOf([ids[pick]])}. It has its own rank and doesn't count toward opening the next level.</p><button class="big quiet" data-sub="">Back to ${nameOf([ids[pick]])}</button></div>`
+      : gone.length ? `<div class="note"><p><strong>Needs ${gone.join(" and ")}, which you've switched off.</strong> ${doable(mid) ? `You'd do ${nameOf([doable(mid)])} instead.` : "Nothing you have is a safe match, so this move would be skipped."}</p>${doable(mid) ? `<button class="big quiet" data-sub="${doable(mid)}">Show the stand-in</button>` : ""}</div>` : ""}
     <div class="target">${rankName(r)}</div>
     <p>${r < 15 ? `Next: ${rankName(r + 1)} at ${needs(mid, r + 1)}${m.side ? ", each side" : ""}.` : "Top rank. Nothing left to climb here."}</p>
     ${best ? `<p class="soft">Best: ${[best.one && unit(mid, best.one) + " in one set", best.three && `3 x ${best.three}`].filter(Boolean).join(", ")}</p>` : ""}
     <div class="log"><h3>Log a result</h3>
       <div class="pair"><button data-sets="1" aria-pressed="${open.sets === 1}">One set</button><button data-sets="3" aria-pressed="${open.sets === 3}">Same in all 3 sets</button></div>
-      <div class="count"><button data-add="-1" aria-label="Less">&minus;</button><label><input id="count" type="number" inputmode="numeric" min="1" max="999" value="${open.n}"><span class="soft">${m.target === "hold" ? "seconds" : "reps"}${m.side ? " each side" : ""}</span></label><button data-add="1" aria-label="More">+</button></div>
+      <div class="count" data-hold="${m.target === "hold" ? 1 : 0}"><button data-add="-1" aria-label="Less">&minus;</button><label><input id="count" type="number" inputmode="numeric" min="1" max="999" value="${open.n}"><span class="soft">${m.target === "hold" ? "seconds" : "reps"}${m.side ? " each side" : ""}</span></label><button data-add="1" aria-label="More">+</button></div>
       <button id="logit" class="big">Save result</button><p id="logmsg" role="status"></p></div>
     <h3 style="margin-top:22px">Rank ladder</h3>
     <div class="ladder">${DATA.tiers.map((t, i) => `<b style="color:${t.color}">${t.name}</b>` + STEPS.map((s, j) => { const k = i * 3 + j, th = L.three[k]; return `<span${k < r ? ` class="got" style="background:${t.color}"` : ""}><em>${s}</em>${L.one[k]}${m.target === "hold" ? "s" : ""}${th ? `<br>or 3x${th}` : ""}</span>`; }).join("")).join("")}</div>
-    <h3 style="margin-top:22px">Opening the next level</h3><p>${how}</p><p class="soft">Target: ${goal(m)}.</p>
+    <h3 style="margin-top:22px">Opening the next level</h3><p>${how}</p><p class="soft">Target: ${goal(DATA.moves[ids[pick]])}.</p>
+    <button class="big quiet" data-test="${id}">${st.level ? "Retake" : "Take"} the ${b.name} placement test</button>
     ${best ? `<button id="wipe" class="big quiet">Clear this move's rank</button>` : ""}`;
   $("down").disabled = level === 1; $("up").disabled = level === b.levels.length;
   if (!$("sheet").open) $("sheet").showModal();
@@ -445,7 +482,7 @@ function showSheet(keep) {
   play(document.querySelector(".stage"), mid);
 }
 function logResult() {
-  const mid = DATA.branches[open.id].levels[open.level - 1][open.pick], n = Number($("count").value);
+  const mid = shown(), n = Number($("count").value);
   if (!Number.isInteger(n) || n < 1 || n > 999) { $("logmsg").textContent = "Enter a whole number from 1 to 999."; return; }
   const before = rankOf(mid), b = state.bests[mid] || { one: 0, three: 0 }, k = open.sets === 3 ? "three" : "one", better = n > b[k];
   open.n = n;
@@ -460,6 +497,84 @@ function logResult() {
     $("rankup").showModal();
   }
 }
+/* ===== PLACEMENT TEST =====
+   Starts at level 3. Miss: go down one. Pass: stop there if the level above
+   was already missed, otherwise offer it. You always confirm the result. */
+let clock = 0, t0 = 0;
+const markOf = m => DATA.placing[m.target];
+function startTest(id) {
+  if ($("sheet").open) $("sheet").close();
+  if (!state.test || state.test.id !== id) state.test = { id, level: Math.min(3, DATA.branches[id].levels.length), pick: 0, passed: 0, failed: 0, place: 0 };
+  save(); showTest();
+}
+function showTest() {
+  stopClock();
+  const T = state.test, b = DATA.branches[T.id], box = $("testBody"), foot = $("testFoot");
+  const btn = (act, text, cls = "") => `<button data-act="${act}" class="${cls}">${text}</button>`;
+  if (T.place) {
+    const ms = b.levels[T.place - 1];
+    box.innerHTML = `<h1 id="testName">${b.name}: level ${T.place}</h1><p>${T.passed ? "That's the highest level you passed." : "Level 1 is the starting point, so build up from here."}</p>
+      <ul class="swaps">${ms.map(m => `<li><b>${DATA.moves[m].name}</b><span class="soft">${rankName(rankOf(m))}. Target: ${goal(DATA.moves[m])}</span></li>`).join("")}</ul>
+      ${state.branches[T.id].level && state.branches[T.id].level !== T.place ? `<p><strong>This changes ${b.name} from level ${state.branches[T.id].level} to level ${T.place}</strong> and restarts its count toward the next level.</p>` : ""}`;
+    foot.innerHTML = btn("quit", "Discard") + btn("use", `Use level ${T.place}`, "go");
+  } else if (T.passed === T.level) {
+    const up = b.levels[T.level];
+    box.innerHTML = `<h1 id="testName">Level ${T.level} passed</h1><p>You can stop here, or try level ${T.level + 1}: <strong>${nameOf(up)}</strong>. Rest a couple of minutes first.</p>`;
+    foot.innerHTML = btn("stay", `Stay at ${T.level}`) + btn("up", `Try level ${T.level + 1}`, "go");
+  } else {
+    const ms = b.levels[T.level - 1], mid = ms[T.pick], m = DATA.moves[mid], hold = m.target === "hold", gone = missing(m);
+    box.innerHTML = `<p class="soft">${b.name} test, level ${T.level}${ms.length > 1 ? `, move ${T.pick + 1} of ${ms.length}` : ""}</p><h1 id="testName">${m.name}</h1>
+      <svg class="stage" viewBox="${view(mid)}" role="img" aria-label="Animated figure showing the ${m.name}"></svg>` +
+      (gone.length ? `<p><strong>This needs ${gone.join(" and ")}, which you've switched off.</strong> A stand-in can't place you fairly. ${T.level > 1 ? "Go down a level, or come back when you have it." : "Come back when you have it."}</p>`
+      : `<div class="target">Pass: ${hold ? markOf(m) + " seconds" : markOf(m) + " clean reps"}</div>
+      ${m.side ? "<p>Do both sides and enter the weaker one.</p>" : ""}${ms.length > 1 ? "<p>Both moves need to pass.</p>" : ""}<ul>${m.cues.map(c => `<li>${c}</li>`).join("")}</ul>
+      <div class="log"><h3>${hold ? "How long did you hold?" : "How many clean reps?"}</h3>
+      ${hold ? `<button id="clock" class="big quiet" data-act="clock">Start timer</button>` : ""}
+      <div class="count" data-hold="${hold ? 1 : 0}"><button data-add="-1" aria-label="Less">&minus;</button><label><input id="tcount" type="number" inputmode="numeric" min="0" max="999" value="${markOf(m)}"><span class="soft">${hold ? "seconds" : "reps"}</span></label><button data-add="1" aria-label="More">+</button></div>
+      <p id="tmsg" role="status"></p></div><p class="soft">If something hurts, stop and tap "Can't do it".</p>`);
+    foot.innerHTML = btn("quit", "Not now") + (gone.length ? (T.level > 1 ? btn("miss", "Go down a level", "go") : "") : btn("miss", "Can't do it") + btn("done", "Save", "go"));
+  }
+  if (!$("test").open) $("test").showModal();
+  box.scrollTop = 0;
+  const stage = box.querySelector(".stage"); if (stage) play(stage, b.levels[T.level - 1][T.pick]);
+}
+function stopClock() { clearInterval(clock); clock = 0; }
+function testAct(act) {
+  const T = state.test, b = DATA.branches[T.id], top = b.levels.length;
+  if (act === "clock") {
+    if (clock) { stopClock(); $("clock").textContent = "Start timer"; return; }
+    t0 = Date.now(); $("tcount").value = 0; $("clock").textContent = "Stop timer";
+    clock = setInterval(() => { $("tcount").value = Math.floor((Date.now() - t0) / 1000); }, 200);
+    return;
+  }
+  if (act === "quit") { if (T.place || (!T.passed && !T.failed && !T.pick)) state.test = null; save(); $("test").close(); return; }
+  if (act === "use") {
+    const st = state.branches[T.id];
+    if (st.level !== T.place) { st.level = T.place; st.hits = 0; }
+    state.test = null; save(); $("test").close(); return;
+  }
+  if (act === "stay") T.place = T.level;
+  if (act === "up") { T.level++; T.pick = 0; }
+  if (act === "done" || act === "miss") {
+    const mid = b.levels[T.level - 1][T.pick];
+    let pass = false;
+    if (act === "done") {
+      const n = Number($("tcount").value);
+      if ($("tcount").value === "" || !Number.isInteger(n) || n < 0 || n > 999) { $("tmsg").textContent = "Enter a whole number from 0 to 999."; return; }
+      const best = state.bests[mid] || { one: 0, three: 0 };
+      if (n > best.one) state.bests[mid] = { ...best, one: n };
+      pass = n >= markOf(DATA.moves[mid]);
+    }
+    if (pass && T.pick < b.levels[T.level - 1].length - 1) T.pick++;
+    else {
+      T.pick = 0;
+      if (pass) { T.passed = T.level; if (T.level === top || T.failed === T.level + 1) T.place = T.level; }
+      else { T.failed = T.level; if (T.level === 1) T.place = 1; else if (T.passed === T.level - 1) T.place = T.passed; else T.level--; }
+    }
+  }
+  save(); showTest();
+}
+
 function showTab(tab, stay) {
   for (const s of ["tree", "moves", "gear"]) $(s).hidden = s !== tab;
   document.querySelectorAll("nav button").forEach(b => b.dataset.tab === tab ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"));
@@ -470,20 +585,23 @@ document.addEventListener("click", ev => {
   const b = ev.target.closest("button"); if (!b) { if (ev.target === $("sheet")) $("sheet").close(); return; }
   if (b.dataset.tab) showTab(b.dataset.tab);
   else if (b.dataset.open) { const [id, l, j] = b.dataset.open.split(":"); open = { id, level: +l, pick: +(j || 0) }; showSheet(); }
-  else if (b.dataset.pick) { open.pick = +b.dataset.pick; showSheet(); }
-  else if (b.dataset.gear) { const g = b.dataset.gear; state.gear[g] = !state.gear[g]; b.setAttribute("aria-checked", state.gear[g]); save(); }
+  else if (b.dataset.pick) { open.pick = +b.dataset.pick; open.sub = ""; showSheet(); }
+  else if (b.dataset.sub !== undefined) { open.sub = b.dataset.sub; showSheet(); }
+  else if (b.dataset.test) startTest(b.dataset.test);
+  else if (b.dataset.act) testAct(b.dataset.act);
+  else if (b.dataset.gear) { const g = b.dataset.gear; state.gear[g] = !state.gear[g]; b.setAttribute("aria-checked", state.gear[g]); save(); $("swaps").innerHTML = swapList(); }
   else if (b.dataset.sets) { open.n = +$("count").value || open.n; open.sets = +b.dataset.sets; showSheet(true); }
-  else if (b.dataset.add) { const c = $("count"), hold = DATA.moves[DATA.branches[open.id].levels[open.level - 1][open.pick]].target === "hold"; c.value = open.n = Math.min(999, Math.max(1, (+c.value || 0) + b.dataset.add * (hold ? 5 : 1))); }
+  else if (b.dataset.add) { const c = b.closest(".count").querySelector("input"), hold = b.closest(".count").dataset.hold === "1"; c.value = Math.min(999, Math.max(1, (+c.value || 0) + b.dataset.add * (hold ? 5 : 1))); }
   else if (b.id === "logit") logResult();
   else if (b.id === "onward") $("rankup").close();
   else if (b.id === "wipe") {
     if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = "Tap again to clear it"; return; }
-    delete state.bests[DATA.branches[open.id].levels[open.level - 1][open.pick]]; save(); showSheet();
+    delete state.bests[shown()]; save(); showSheet();
   }
   else if (b.id === "close") $("sheet").close();
-  else if (b.id === "up" || b.id === "down") { open.level += b.id === "up" ? 1 : -1; open.pick = 0; showSheet(); }
+  else if (b.id === "up" || b.id === "down") { open.level += b.id === "up" ? 1 : -1; open.pick = 0; open.sub = ""; showSheet(); }
 });
-$("sheet").addEventListener("close", () => { cancelAnimationFrame(raf); showTab(document.querySelector("nav [aria-current]").dataset.tab, true); });
+for (const d of ["sheet", "test"]) $(d).addEventListener("close", () => { stopClock(); cancelAnimationFrame(raf); showTab(document.querySelector("nav [aria-current]").dataset.tab, true); });
 
 const state = load();
 state.opens++;
