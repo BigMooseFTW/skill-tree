@@ -40,7 +40,7 @@ dialog .warn{position:static;margin:12px 18px 0}
 .node svg{display:block;width:64px;height:64px;margin:auto;overflow:visible;border-radius:50%;box-shadow:0 0 22px 2px color-mix(in srgb,var(--g) 45%,transparent)}
 .node.main svg:not(svg svg){width:76px;height:76px;margin-top:-6px}
 .node svg svg{overflow:hidden;border-radius:0;box-shadow:none;margin:0}
-.node.locked>svg:first-child{opacity:.5}
+.node.locked>svg:first-child{opacity:.5}.node.next>svg:first-child{opacity:.38}.node.next span{color:#9aa89f}.web .more{position:absolute;left:0;right:0;bottom:6px;margin:0;text-align:center}
 .node .orbs{position:absolute;left:50%;top:-8px;width:80px;height:80px;margin:0 0 0 -40px;border-radius:0;box-shadow:none;pointer-events:none}
 .req{list-style:none;padding:0!important}.req button{display:flex;gap:12px;align-items:center;width:100%;min-height:58px;text-align:left;border-top:1px solid #2c3a33;padding:8px 0}
 .req i{flex:none;width:26px;height:26px;border-radius:50%;border:3px solid var(--c);color:#10130f;font:800 15px/20px system-ui;text-align:center}.req .met i{background:var(--c)}
@@ -1203,7 +1203,7 @@ const BODY = {
   order: ["neck", "shoulders", "armL", "armR", "chest", "narrow", "waist", "hips", "foreL", "foreR", "wristL", "wristR", "thighL", "thighR", "calfL", "calfR", "ankleL", "ankleR"], // left box, right box, down the screen
   groups: [["Arms", ["armL", "armR"]], ["Forearms", ["foreL", "foreR"]], ["Calves", ["calfL", "calfR"]], ["Chest", ["chest"]], ["Shoulders", ["shoulders"]], ["Waist at navel", ["waist"]], ["Narrow waist", ["narrow"]], ["Hips", ["hips"]], ["Thighs", ["thighL", "thighR"]], ["Neck", ["neck"]], ["Wrists", ["wristL", "wristR"]], ["Ankles", ["ankleL", "ankleR"]]]
 };
-function fresh() { return { v: VERSION, since: new Date().toISOString(), opens: 0, gear: {}, branches: {}, bests: {}, rest: 60, hurt: {}, day: null, sessions: [], weights: [], load: {}, fights: [], backup: "", badges: {}, medals: {}, goal: null, goals: [], tree: ["chest"], marks: [], measures: [], profile: {}, short: false, fast: {}, slow: {}, skipMax: "", skipEasy: "", seenMax: "", about: { asked: false } }; }
+function fresh() { return { v: VERSION, since: new Date().toISOString(), opens: 0, gear: {}, branches: {}, bests: {}, rest: 60, hurt: {}, day: null, sessions: [], weights: [], load: {}, fights: [], backup: "", badges: {}, medals: {}, goal: null, goals: [], tree: ["chest"], marks: [], measures: [], profile: {}, short: false, fast: {}, slow: {}, skipMax: "", skipEasy: "", seenMax: "", about: { asked: false }, whole: false }; }
 const goodWeight = n => typeof n === "number" && n >= 50 && n <= 700;
 const goodInch = n => typeof n === "number" && n >= 3 && n <= 100, goodHeight = n => typeof n === "number" && n >= 36 && n <= 96;
 const tidyGoal = g => { g = obj(g); return DATA.moves[g.id] && [1, 3, 5].includes(g.sets) && Number.isInteger(g.n) && g.n > 0 && g.n < 1000 && !isNaN(Date.parse(g.start)) && !isNaN(Date.parse(g.end)) ? { id: g.id, sets: g.sets, n: g.n, from: Number.isInteger(g.from) && g.from >= 0 ? g.from : 0, start: g.start, end: g.end, done: isNaN(Date.parse(g.done)) ? "" : g.done } : null; };
@@ -1266,6 +1266,7 @@ function tidy(s) { // fill in anything missing, so new moves or gear never break
   // about: no such field means a save from before the questions, which never get asked then
   const ab = obj(s.about), list = (a, of) => (Array.isArray(a) ? a : []).filter(k => Object.hasOwn(of, k));
   out.about = { asked: ab.asked !== false, level: Object.hasOwn(DATA.about.levels, ab.level) ? ab.level : "", sore: list(ab.sore, DATA.about.sore), lacks: list(ab.lacks, DATA.gear) };
+  out.whole = s.whole !== false; // the whole tree at once, or opening as you go. Saves from before this was a choice keep seeing all of it
   for (const k of ["skipMax", "skipEasy", "seenMax"]) out[k] = when(s[k]) ? s[k] : "";
   out.backup = when(s.backup) ? s.backup : "";
   const d = obj(s.day), items = tidyItems((Array.isArray(d.items) ? d.items : []).map(x => obj(x).lite === true && x.left < 3 ? { ...x, left: x.left + 1 } : x));
@@ -1441,6 +1442,27 @@ function orbs(id, x) {
 }
 const label = m => `<span>${DATA.moves[m].name.replace(/-/g, "\u2011")}</span>`;
 let spaced = false;
+/* The tree opens as you go, unless state.whole is on. Your level opens every move up to that
+   difficulty, so nobody has to log easier moves they're past. One step beyond shows as next. */
+function reveal() { // { move: "open" or "next" } for everything that shows
+  const out = {}, goal = state.goal && !state.goal.done ? [state.goal.id, ...goalNeeds(state.goal.id).map(q => q.move)] : [];
+  if (state.whole) { for (const m in WHERE) out[m] = "open"; return out; }
+  for (const mus in WEB) {
+    const t = DATA.muscles[mus].track, n = state.branches[t].level, L = DATA.branches[t].levels, ids = WEB[mus].ids;
+    const reach = Math.max(1, ...L.slice(0, n || 0).flat().filter(m => t !== "arms" || DATA.moves[m].muscle === mus).map(m => diffOf[m]), ...ids.filter(m => rankOf(m)).map(m => diffOf[m]));
+    const past = m => !harsh(m) && diffOf[m] <= reach && !locked(m);
+    for (const m of ids) if (rankOf(m) || WHERE[m].level && WHERE[m].level <= n || past(m)) out[m] = "open";
+    for (const m of ids) if (!out[m] && !harsh(m) && (diffOf[m] <= reach + 1 && (!WHERE[m].from || out[WHERE[m].from] === "open") || WHERE[m].level && WHERE[m].level === (n || 0) + 1)) out[m] = "next";
+  }
+  for (const m of goal) out[m] = out[m] || "next";
+  return out;
+}
+function spots(bid, seen) { // where the visible moves of one muscle go, with empty rows closed up
+  const { ids, at, spot, h } = WEB[bid]; if (state.whole) return { ids, at, h };
+  const rows = Math.max(...ids.map(m => spot[m][0])), top = r => Math.min(...ids.filter(m => spot[m][0] === r).map(m => at[m][1])), show = ids.filter(m => seen[m]), out = {};
+  let cut = 0; for (let r = 0; r <= rows; r++) { const row = show.filter(m => spot[m][0] === r); if (row.length) for (const m of row) out[m] = [at[m][0], at[m][1] - cut]; else cut += (r < rows ? top(r + 1) : h - 24) - top(r); }
+  return { ids: show, at: out, h: show.length < ids.length ? Math.max(120, ...Object.values(out).map(p => p[1])) + 145 : h - cut };
+}
 function spaceTree() { // names wrap differently on every phone, so measure them here and push rows down until nothing touches
   const box = document.createElement("div"), all = Object.keys(DATA.moves), tall = {}; box.style.visibility = "hidden";
   box.innerHTML = all.map(m => `<div class="node">${label(m)}</div>`).join(""); document.body.append(box);
@@ -1458,32 +1480,34 @@ function spaceTree() { // names wrap differently on every phone, so measure them
 }
 function drawTree() {
   if (!spaced) spaceTree();
-  const all = Object.keys(WHERE), rarest = all.filter(m => rankOf(m)).sort((a, b) => RARITY[a][rankOf(a) - 1] - RARITY[b][rankOf(b) - 1])[0], todo = Object.keys(DATA.branches).filter(id => !state.branches[id].level), score = ids => ids.filter(m => rankOf(m)).length;
-  $("tree").innerHTML = `<h1>Skill Tree</h1><p class="soft">${score(all)} of ${all.length} moves ranked. Tap a move to learn it and log a set. Numbered moves are your workout path. A padlock means a move needs strength from other moves first, and its dots fill in as you meet each one.</p>
+  const all = Object.keys(WHERE), rarest = all.filter(m => rankOf(m)).sort((a, b) => RARITY[a][rankOf(a) - 1] - RARITY[b][rankOf(b) - 1])[0], seen = reveal(), shown = all.filter(m => seen[m]), todo = Object.keys(DATA.branches).filter(id => !state.branches[id].level), score = ids => ids.filter(m => rankOf(m)).length;
+  $("tree").innerHTML = `<h1>Skill Tree</h1><p class="soft">${state.whole ? `${score(all)} of ${all.length} moves ranked. Tap a move to learn it and log a set. Numbered moves are your workout path. A padlock means a move needs strength from other moves first, and its dots fill in as you meet each one.` : `${shown.filter(m => seen[m] === "open").length} moves open, ${score(all)} ranked. Tap one to learn it and log a set. Numbered moves are your workout path. Dim ones come next, and more appear as you get stronger.`}</p>
     ${rarest ? `<button class="best" data-open="${rarest}"><span>Your rarest skill</span><b>${DATA.moves[rarest].name}</b><span class="rare">${rarity(rarest, rankOf(rarest))}</span></button>` : ""}
     ${todo.length ? `<button class="big" data-test="${state.test ? state.test.id : todo[0]}">${state.test ? "Resume your placement test" : `Find my level: ${DATA.branches[todo[0]].name}`}</button>` : ""}
     <div class="jump">${Object.entries(DATA.muscles).map(([id, b]) => `<button data-jump="${id}" style="--c:${b.color}">${b.name}</button>`).join("")}</div><button class="text" data-fold="all">${state.tree.length > 1 ? "Fold all" : "Open all"}</button>` +
-    Object.entries(WEB).map(([bid, { ids, at, h }]) => {
+    Object.keys(WEB).map(bid => {
+      const { ids, at, h } = spots(bid, seen), more = WEB[bid].ids.length - ids.length;
       const b = DATA.muscles[bid], top = Math.max(...ids.map(rankOf)), tag = `data-fold="${bid}" aria-expanded="${state.tree.includes(bid)}"`;
-      if (!state.tree.includes(bid)) return `<section class="fold" id="web-${bid}" style="--c:${b.color}"><button ${tag}>${svg("badge", badge(top))}<span><b>${b.name}</b><span class="soft">${score(ids)} of ${ids.length} ranked${top ? `. Best: ${rankName(top)}` : ""}</span></span><i></i></button></section>`;
+      if (!state.tree.includes(bid)) return `<section class="fold" id="web-${bid}" style="--c:${b.color}"><button ${tag}>${svg("badge", badge(top))}<span><b>${b.name}</b><span class="soft">${state.whole ? `${score(ids)} of ${ids.length} ranked` : `${ids.filter(m => seen[m] === "open").length} open, ${score(ids)} ranked`}${top ? `. Best: ${rankName(top)}` : ""}</span></span><i></i></button></section>`;
       let lines = "", nodes = "";
       for (const m of ids) {
-        const w = WHERE[m], [x, y] = at[m], [px, py] = w.from ? at[w.from] : [187, 34], r = rankOf(m);
+        const w = WHERE[m], [x, y] = at[m], [px, py] = w.from && at[w.from] || [187, 34], next = seen[m] === "next", r = rankOf(m);
         const main = w.level > 0, st = state.branches[w.branch], lit = main ? st.level && w.level <= st.level : r > 0, here = main && w.level === st.level;
         const bow = (x - px) * .18, mx = (px + x) / 2 + (y === py ? 0 : bow), my = (py + y) / 2 - (y === py ? 14 : bow * .4), c = lit ? b.color : "#4a5a51";
         // the arrow sits at the middle of the curve, pointing at the harder move
         const ax = (px + 2 * mx + x) / 4, ay = (py + 2 * my + y) / 4, deg = Math.atan2(y - py, x - px) * 180 / Math.PI;
         lines += `<path d="M${px} ${py}Q${mx} ${my} ${x} ${y}" fill="none" stroke="${c}" stroke-width="${main ? 5 : 2}"${lit ? ` style="filter:drop-shadow(0 0 4px ${c})"` : ""}/><path d="M-5 -6L5 0L-5 6Z" transform="translate(${ax.toFixed(1)} ${ay.toFixed(1)}) rotate(${deg.toFixed(0)})" fill="${c}"/>`;
         const glow = r ? DATA.tiers[Math.floor((r - 1) / 3)].color : "transparent";
-        nodes += `<button class="node${main ? " main" : ""}${locked(m) ? " locked" : ""}${here ? " now" : ""}" data-open="${m}" style="left:${x / 3.75}%;top:${y}px;--g:${glow}" aria-label="${DATA.moves[m].name}, ${main ? DATA.branches[w.branch].name + " level " + w.level + (here ? ", your current level" : "") : "side skill"}, ${locked(m) ? "locked, " + reqs(m).filter(q => q.met).length + " of " + reqs(m).length + " requirements met" : rankName(r)}">${svg("", badge(r, m))}${r ? "" : orbs(m, x)}${label(m)}${main ? `<i>${w.level}</i>` : ""}</button>`;
+        nodes += `<button class="node${main ? " main" : ""}${locked(m) ? " locked" : ""}${next ? " next" : ""}${here ? " now" : ""}" data-open="${m}" style="left:${x / 3.75}%;top:${y}px;--g:${glow}" aria-label="${DATA.moves[m].name}, ${main ? DATA.branches[w.branch].name + " level " + w.level + (here ? ", your current level" : "") : "side skill"}, ${(next ? "opens soon, " : "") + (locked(m) ? "locked, " + reqs(m).filter(q => q.met).length + " of " + reqs(m).length + " requirements met" : rankName(r))}">${svg("", badge(r, m))}${r ? "" : orbs(m, x)}${label(m)}${main ? `<i>${w.level}</i>` : ""}</button>`;
       }
       return `<section class="web" id="web-${bid}" style="--c:${b.color};height:${h}px"><svg class="lines" viewBox="0 0 375 ${h}" preserveAspectRatio="none" aria-hidden="true">${lines}</svg>
-        <button class="hub" ${tag}><b>${b.name}</b><span>${score(ids)} of ${ids.length} ranked</span><i></i></button>${nodes}</section>`;
+        <button class="hub" ${tag}><b>${b.name}</b><span>${state.whole ? `${score(ids)} of ${ids.length} ranked` : `${ids.filter(m => seen[m] === "open").length} open`}</span><i></i></button>${nodes}${more ? `<p class="more soft">${more} more ${more === 1 ? "opens" : "open"} as you go</p>` : ""}</section>`;
     }).join("");
 }
 function drawMoves() {
-  $("moves").innerHTML = `<h1>Moves</h1>` + Object.entries(DATA.muscles).map(([id, b]) => `<h2 style="margin-top:26px;color:${b.color}">${b.name}</h2><ul class="rows" style="margin-top:8px">` +
-    WEB[id].ids.map(m => `<li><button data-open="${m}">${svg("pic", drawFigure(m, FIGURES[m].slow ? .2 : 1), view(m))}<span><b>${DATA.moves[m].name}</b><span class="soft">${WHERE[m].level ? DATA.branches[WHERE[m].branch].name + " level " + WHERE[m].level : "Side skill"}, ${rankName(rankOf(m))}</span></span></button></li>`).join("") + `</ul>`).join("");
+  const seen = reveal(), hidden = Object.keys(WHERE).filter(m => !seen[m]).length;
+  $("moves").innerHTML = `<h1>Moves</h1>${hidden ? `<p class="soft">${hidden} more open as you get stronger.</p>` : ""}` + Object.entries(DATA.muscles).map(([id, b]) => `<h2 style="margin-top:26px;color:${b.color}">${b.name}</h2><ul class="rows" style="margin-top:8px">` +
+    WEB[id].ids.filter(m => seen[m]).map(m => `<li${seen[m] === "next" ? ' style="opacity:.6"' : ""}><button data-open="${m}">${svg("pic", drawFigure(m, FIGURES[m].slow ? .2 : 1), view(m))}<span><b>${DATA.moves[m].name}</b><span class="soft">${WHERE[m].level ? DATA.branches[WHERE[m].branch].name + " level " + WHERE[m].level : "Side skill"}, ${seen[m] === "next" ? "coming up" : rankName(rankOf(m))}</span></span></button></li>`).join("") + `</ul>`).join("");
 }
 function swapList() {
   const rows = Object.values(DATA.branches).flatMap(b => b.levels.flatMap((ms, k) => ms.filter(m => doable(m) !== m).map(m => {
@@ -1642,6 +1666,7 @@ function drawGear() {
     about: () => `<h2 style="margin-top:24px">How active are you?</h2>${levelPicks(state.about)}<h2 style="margin-top:28px">Trouble spots</h2><p class="soft">Workouts leave out what's hard on them and keep gentle work in.</p>${sorePicks(state.about)}<p id="aboutmsg" role="status">${aboutMsg}</p><p class="soft">${DATA.about.note}</p>`,
     data: () => drawBackup(),
     app: () => `<h2 style="margin-top:24px">Version</h2><p>This one is from ${new Date(document.lastModified).toLocaleString(undefined, { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" })}.</p><button class="big quiet" data-update="check">Check for an update</button><p id="upmsg" role="status"></p>
+      <h2 style="margin-top:24px">Skill tree</h2><button class="gear" role="switch" data-whole="1" aria-checked="${state.whole}">Show the whole tree<i></i></button><p class="soft">Off, moves open as you get stronger.</p>
       <h2 style="margin-top:24px">Workouts</h2>${restRow()}
       <h2 style="margin-top:32px">Saved data</h2><p>${canSave ? `Opened ${state.opens} ${state.opens === 1 ? "time" : "times"} since ${day}.` : "Saving is off."}</p><p class="soft">If that number goes back to 1, your phone cleared the app's data.</p>`
   }[sect]();
@@ -1702,7 +1727,7 @@ function showSheet(keep) {
     ${level ? `<button class="big quiet" data-test="${id}">${st.level ? "Retake" : "Take"} the ${b.name} placement test</button>` : ""}
     ${level && level < st.level ? `<button class="big quiet" data-back="${id}" data-level="${level}">Go back to level ${level}</button>` : ""}
     ${best ? `<button id="wipe" class="big quiet">Clear this move's rank</button>` : ""}`;
-  $("down").disabled = !easier(mid); $("up").disabled = !harder(mid);
+  $("down").disabled = !easier(mid); $("up").disabled = !harder(mid) || !reveal()[harder(mid)];
   if (!$("sheet").open) $("sheet").showModal();
   box.scrollTop = at;
   play(box.querySelector(".stage"), mid);
@@ -1782,6 +1807,7 @@ function setPaths(keep) { // keep: stay as close as possible to the moves you're
     if (keep && was[id]) { const same = L.findIndex(ms => ms.includes(was[id][0])); to = same >= 0 ? same + 1 : Math.max(1, L.filter(ms => hard(ms) <= hard(was[id])).length); }
     if (to !== st.level) Object.assign(st, { level: to, since: new Date().toISOString(), stay: "" });
   }
+  spaced = false;
   const T = state.test; if (T && !(DATA.branches[T.id].levels[T.level - 1] || [])[T.pick]) state.test = null;
 }
 function gentler(id, taken = []) { // the nearest easier move in the same part of the tree
@@ -2667,8 +2693,9 @@ function finish(b) {
   const n = D.items.reduce((n, x) => n + x.sets.length, 0);
   let up = [], lines = [], reached = null;
   if (n) state.sessions.push({ start: D.start, end: new Date(D.last).toISOString(), ...(weight() ? { lb: weight() } : {}), ...dayFlags(D), items: D.items.map(x => ({ track: x.track, level: x.level, for: x.for, id: x.id, sets: x.sets, left: x.left, ...flags(x), ...(x.id && state.hurt[x.id] === dayKey(D.start) ? { hurt: true } : {}) })) });
+  const now = state.bests; state.bests = { ...now, ...D.was }; const had = reveal(); state.bests = now; // what the tree showed before today
   state.day = null;
-  if (n) { reached = reachGoal(); up = levelUps(); lines = progress(state.sessions[state.sessions.length - 1]); }
+  if (n) { reached = reachGoal(); up = levelUps(); lines = progress(state.sessions[state.sessions.length - 1]); const see = reveal(), fresh = Object.keys(see).filter(m => see[m] === "open" && had[m] !== "open"); if (fresh.length) lines.push(`<strong>Open on your tree:</strong> ${fresh.slice(0, 3).map(m => DATA.moves[m].name).join(", ")}${fresh.length > 3 ? ` and ${fresh.length - 3} more` : ""}.`); }
   saved = n ? `Workout saved: ${n} ${n === 1 ? "set" : "sets"}.` : "Nothing was logged, so nothing was saved.";
   saved = `<p><strong>${saved}</strong></p>` + up.map(id => `<p><strong>${DATA.branches[id].name} is now level ${state.branches[id].level}.</strong></p>`).join("") + lines.map(l => `<p>${l}</p>`).join("");
   cur = null; stopTiming(); showPast = false; save(); awake(); showTab("workout");
@@ -2871,6 +2898,7 @@ document.addEventListener("click", ev => {
   else if (b.dataset.back2) backupAct(b.dataset.back2);
   else if (b.dataset.gotobackup) { sect = "data"; showTab("gear"); $("backup").scrollIntoView(); }
   else if (b.dataset.prog) { progKey = b.dataset.prog; showSheet(true); }
+  else if (b.dataset.whole) { state.whole = !state.whole; b.setAttribute("aria-checked", state.whole); save(); }
   else if (b.dataset.pick) pickAbout(b.dataset.pick, b.dataset.k);
   else if (b.dataset.sect) { aboutMsg = ""; sect = b.dataset.sect; drawGear(); scrollTo(0, 0); }
   else if (b.dataset.bring) bring(b.dataset.bring);
