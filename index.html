@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Skill Tree</title>
+<meta name="claude:search" content="A calisthenics skill tree tracker for a phone. Five branches of moves climb through five ranks, and tapping a move shows a small animated line figure with form cues and the target to hit. Dark, large buttons, saved on the device. Also known as a bodyweight workout or progression tracker.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0d1411">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Skill Tree">
+<style>
+:root{color-scheme:dark;--bg:#0d1411;--panel:#18221d;--line:#5b6d63;--ink:#f6f4ea;--soft:#b9c6bd;--go:#ffd24a;
+--head:"Avenir Next Condensed","Roboto Condensed","Arial Narrow",system-ui,sans-serif}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 -apple-system,system-ui,"Segoe UI",sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%}
+main{max-width:560px;margin:auto;padding:calc(14px + env(safe-area-inset-top)) 16px calc(104px + env(safe-area-inset-bottom))}
+h1,h2,h3{font-family:var(--head);font-weight:800;line-height:1.05;margin:0}
+h1{font-size:38px}h2{font-size:28px}h3{font-size:21px}
+p{margin:6px 0}.soft{color:var(--soft)}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:3px solid var(--go);outline-offset:2px}
+.warn{background:#5a1f1a;border-radius:12px;padding:12px 14px;margin-bottom:12px}
+
+/* tree */
+#map{position:relative;aspect-ratio:375/520;margin:8px -8px 0}
+#map>svg{position:absolute;inset:0;width:100%;height:100%}
+#map button{position:absolute;width:17%;aspect-ratio:1;transform:translate(-50%,-50%);padding:0}
+#map button svg{width:100%;height:100%;display:block;overflow:visible}
+#map .name{position:absolute;transform:translateX(-50%);font:800 17px/1 var(--head);text-align:center;width:20%}
+.now svg{filter:drop-shadow(0 0 9px var(--t))}
+.rows{list-style:none;margin:18px 0 0;padding:0}
+.rows button{display:flex;align-items:center;gap:14px;width:100%;min-height:76px;text-align:left;padding:10px 0;border-top:1px solid #2c3a33}
+.rows .pic{flex:none;width:76px;height:64px}
+.rows b{display:block;font:800 21px/1.1 var(--head)}
+.rows span span{display:block}
+.badge{flex:none;width:52px;height:52px;overflow:visible}
+
+/* gear */
+.gear{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:68px;padding:0 16px;margin-top:10px;background:var(--panel);border-radius:14px;font-size:20px;font-weight:600}
+.gear i{width:62px;height:36px;border-radius:18px;background:#3d4a43;position:relative}
+.gear i:after{content:"";position:absolute;width:28px;height:28px;border-radius:50%;background:#fff;top:4px;left:4px;transition:left .15s}
+.gear[aria-checked=true] i{background:#3f9b62}.gear[aria-checked=true] i:after{left:30px}
+
+/* move sheet */
+dialog{border:0;padding:0;margin:auto auto 0;width:100%;max-width:560px;max-height:94dvh;background:var(--panel);color:var(--ink);border-radius:24px 24px 0 0;overflow:hidden}
+dialog[open]{display:flex;flex-direction:column}
+dialog::backdrop{background:#000b}
+.scrolls{overflow-y:auto;padding:18px 18px 8px}
+.stage{display:block;width:100%;height:auto;max-height:38dvh;background:#0a100d;border-radius:16px;margin:12px 0}
+.top{display:flex;gap:14px;align-items:center}
+.target{font:800 32px/1.05 var(--head);color:var(--go);margin:4px 0}
+.scrolls ul{margin:8px 0;padding-left:20px}.scrolls li{margin:5px 0}
+.pair{display:flex;gap:8px;margin-top:12px}
+.pair button{flex:1;min-height:50px;border-radius:12px;background:#2a3831;font-weight:600;font-size:16px;line-height:1.15;padding:4px 8px}
+.pair [aria-pressed=true]{background:var(--ink);color:#0d1411}
+.foot{display:flex;gap:10px;padding:12px 18px calc(12px + env(safe-area-inset-bottom));border-top:1px solid #2c3a33}
+.foot button{flex:1;min-height:58px;border-radius:14px;background:#2a3831;font-weight:700}
+.foot .go{background:var(--go);color:#17130a}
+.foot button:disabled{opacity:.35}
+
+nav{position:fixed;inset:auto 0 0;background:#0a100df7;border-top:1px solid #2c3a33;padding-bottom:env(safe-area-inset-bottom);display:flex;justify-content:center;z-index:2}
+nav button{flex:1;max-width:186px;min-height:66px;font-weight:700;color:var(--soft)}
+nav [aria-current]{color:#17130a;background:var(--go)}
+</style>
+</head>
+<body>
+<main>
+  <div id="warn" class="warn" role="alert" hidden></div>
+  <section id="tree"></section>
+  <section id="moves" hidden></section>
+  <section id="gear" hidden></section>
+</main>
+<nav aria-label="Sections">
+  <button data-tab="tree">Tree</button><button data-tab="moves">Moves</button><button data-tab="gear">Gear</button>
+</nav>
+<dialog id="sheet" aria-labelledby="sheetName"><div class="scrolls"></div>
+  <div class="foot"><button id="down">Easier</button><button id="close" class="go">Close</button><button id="up">Harder</button></div>
+</dialog>
+<script>
+/* =====================================================================
+   EDIT ME: every move, target, rank and piece of gear lives in DATA.
+
+   tiers     the five ranks, one per level. Rename or recolor freely.
+   gear      what can be ticked. "on" is the starting value.
+   targets   what counts as hitting a target. sets x reps, or sets x secs.
+   branches  each has "levels", easiest first. A level is a list of move
+             ids, so ["trx-curl-tall","calf-two"] means both moves.
+   start     the level a branch starts at. null = needs a placement test.
+   moves     name    what you see
+             target  a key from "targets"
+             side    true if the target is for each side
+             gear    ids of the gear it needs (wall and floor count too)
+             cues    two or three short form reminders
+             The how-to figure for a move is drawn in FIGURES, same id.
+   ===================================================================== */
+const DATA = {
+  tiers: [
+    { name: "Chalk",    color: "#f1efe6" },
+    { name: "Iron",     color: "#e0976a" },
+    { name: "Steel",    color: "#86bdf0" },
+    { name: "Titanium", color: "#c3a6ff" },
+    { name: "Obsidian", color: "#ff7a86" }
+  ],
+  gear: {
+    trx:   { name: "TRX straps",  on: true },
+    bar:   { name: "Pull-up bar", on: true },
+    wall:  { name: "Wall",        on: true },
+    floor: { name: "Floor space", on: true }
+  },
+  targets: {
+    reps:   { sets: 3, reps: 10 },
+    hold:   { sets: 3, secs: 30 },
+    heavy:  { sets: 3, reps: 5 }      // pull-ups, chin-ups and lowering
+  },
+  branches: {
+    push: { name: "Push", start: 3, levels: [["push-wall"], ["push-raised"], ["push-floor"], ["push-feetup"], ["push-trx"]] },
+    pull: { name: "Pull", start: null, levels: [["row-tall"], ["row-lean"], ["row-low"], ["pull-lower"], ["pull-up"]] },
+    legs: { name: "Legs", start: null, levels: [["wall-sit"], ["squat-trx"], ["split-squat"], ["split-trx"], ["one-leg"]] },
+    core: { name: "Core", start: null, levels: [["dead-bug"], ["plank"], ["side-plank"], ["knee-raise"], ["leg-raise"]] },
+    arms: { name: "Arms", start: null, levels: [["curl-tall", "calf-two"], ["triceps", "calf-slow"], ["curl-lean", "calf-one"], ["dead-hang", "calf-one-slow"], ["chin-up", "towel-hang"]] }
+  },
+  moves: {
+    "push-wall":   { name: "Wall push-up", target: "reps", gear: ["wall"], cues: ["Hands at chest height, feet a step back.", "Keep one straight line from head to heels.", "Bring your chest to the wall, then press away."] },
+    "push-raised": { name: "Hands-raised push-up", target: "reps", gear: ["floor"], cues: ["Use something heavy that can't slide.", "Squeeze your glutes so your hips don't sag.", "Lower your chest to the edge."] },
+    "push-floor":  { name: "Floor push-up", target: "reps", gear: ["floor"], cues: ["Hands just wider than your shoulders.", "Elbows point back at an angle, not straight out.", "Chest close to the floor, then lock out."] },
+    "push-feetup": { name: "Feet-up push-up", target: "reps", gear: ["floor"], cues: ["Put your feet on something that can't slide.", "Brace so your lower back stays flat.", "Lower under control; don't dive."] },
+    "push-trx":    { name: "TRX push-up", target: "reps", gear: ["trx", "floor"], cues: ["Check the anchor before you load it.", "Hold the handles still before each rep.", "Step your feet back to make it harder."] },
+
+    "row-tall":    { name: "TRX row, standing tall", target: "reps", gear: ["trx"], cues: ["Lean back slightly with straight arms.", "Pull your elbows past your ribs.", "Keep your body in one straight line."] },
+    "row-lean":    { name: "TRX row, leaning back", target: "reps", gear: ["trx"], cues: ["Walk your feet forward to lean further.", "Start each pull with your shoulder blades.", "Don't let your hips drop."] },
+    "row-low":     { name: "TRX row, near horizontal", target: "reps", gear: ["trx", "floor"], cues: ["Set up almost flat, heels on the floor.", "Keep your hips up the whole time.", "Pull the handles to your lower chest."] },
+    "pull-lower":  { name: "Slow pull-up lowering", target: "heavy", gear: ["bar"], cues: ["Step up so your chin starts over the bar.", "Take about 5 seconds to lower.", "Step back up for each rep; don't pull."] },
+    "pull-up":     { name: "Pull-up", target: "heavy", gear: ["bar"], cues: ["Palms face away from you.", "Pull your elbows down to your sides.", "Chin over the bar, then lower all the way."] },
+
+    "wall-sit":    { name: "Wall sit", target: "hold", gear: ["wall"], cues: ["Back flat against the wall.", "Thighs level, knees over your ankles.", "Keep breathing."] },
+    "squat-trx":   { name: "TRX squat", target: "reps", gear: ["trx"], cues: ["Hold the straps lightly for balance.", "Sit back and down, heels planted.", "Drive up through your whole foot."] },
+    "split-squat": { name: "Split squat", target: "reps", side: true, gear: ["floor"], cues: ["Take a long step and keep it.", "Lower your back knee straight down.", "Push up through your front heel."] },
+    "split-trx":   { name: "TRX rear-foot-up split squat", target: "reps", side: true, gear: ["trx"], cues: ["Rest the top of your back foot in the strap.", "Keep your weight on the front leg.", "Stay near a wall in case you wobble."] },
+    "one-leg":     { name: "TRX-assisted one-leg squat", target: "reps", side: true, gear: ["trx"], cues: ["Hold one leg out in front.", "Use the straps only as much as you need.", "Go only as low as you can control."] },
+
+    "dead-bug":    { name: "Dead bug", target: "reps", side: true, gear: ["floor"], cues: ["Press your lower back into the floor.", "Reach the opposite arm and leg away.", "Move slowly and breathe out as you reach."] },
+    "plank":       { name: "Plank", target: "hold", gear: ["floor"], cues: ["Elbows under your shoulders.", "Squeeze your glutes and brace.", "Don't let your hips sag or pike."] },
+    "side-plank":  { name: "Side plank", target: "hold", side: true, gear: ["floor"], cues: ["Elbow under your shoulder.", "Stack your feet and lift your hips.", "Keep your chest open."] },
+    "knee-raise":  { name: "Hanging knee raise", target: "reps", gear: ["bar"], cues: ["Start from a still hang.", "Curl your knees up toward your chest.", "Lower slowly so you don't swing."] },
+    "leg-raise":   { name: "Hanging leg raise", target: "reps", gear: ["bar"], cues: ["Keep your legs as straight as you can.", "Lift to hip height or higher.", "Lower slowly so you don't swing."] },
+
+    "curl-tall":   { name: "TRX curl, standing tall", target: "reps", gear: ["trx"], cues: ["Palms up, elbows at shoulder height.", "Bend only at the elbows.", "Bring your hands toward your forehead."] },
+    "calf-two":    { name: "Two-leg calf raise", target: "reps", gear: ["floor"], cues: ["Press through the balls of your feet.", "Pause at the top.", "Lower all the way down."] },
+    "triceps":     { name: "TRX triceps extension", target: "reps", gear: ["trx"], cues: ["Face away from the anchor and lean in.", "Bend at the elbows, hands toward your forehead.", "Press out until your arms are straight."] },
+    "calf-slow":   { name: "Slow calf raise", target: "reps", gear: ["floor"], cues: ["Rise for 2 seconds.", "Pause for 1 second at the top.", "Lower for 3 seconds."] },
+    "curl-lean":   { name: "TRX curl, leaning back", target: "reps", gear: ["trx"], cues: ["Walk your feet forward to lean further.", "Keep your elbows high.", "Lower slowly to straight arms."] },
+    "calf-one":    { name: "One-leg calf raise", target: "reps", side: true, gear: ["wall"], cues: ["Fingertips on the wall for balance.", "Keep your standing knee nearly straight.", "Rise as high as you can."] },
+    "dead-hang":   { name: "Longer dead hang", target: "hold", gear: ["bar"], cues: ["Wrap your thumbs around the bar.", "Keep your shoulders lightly engaged.", "Step down when your grip goes; don't drop."] },
+    "calf-one-slow": { name: "Slow one-leg calf raise", target: "reps", side: true, gear: ["wall"], cues: ["Fingertips on the wall for balance.", "Up for 2 seconds, pause, down for 3.", "Use a full range on every rep."] },
+    "chin-up":     { name: "Chin-up", target: "heavy", gear: ["bar"], cues: ["Palms face you.", "Pull your chest toward the bar.", "Lower all the way to straight arms."] },
+    "towel-hang":  { name: "Towel hang", target: "hold", gear: ["bar"], cues: ["Loop two strong towels over the bar.", "Test them with part of your weight first.", "Squeeze hard and keep breathing."] }
+  }
+};
+
+/* =====================================================================
+   FIGURES: the animated line figures, drawn from joints, no images.
+   A pose is hip, shoulder, hands (a near, b far) and ankles (f near, g far)
+   on a 200 x 170 board. Elbows and knees are worked out from those.
+   Each figure goes from pose p to pose q and back over "s" seconds.
+   ===================================================================== */
+const rad = d => d * Math.PI / 180;
+// body in one straight line from the ankle, leaning "deg" above horizontal
+const line = (x, y, deg, a, o = {}) => ({ f: [x, y], hip: [x + 52 * Math.cos(rad(deg)), y - 52 * Math.sin(rad(deg))], sh: [x + 92 * Math.cos(rad(deg)), y - 92 * Math.sin(rad(deg))], a, ...o });
+// hip position plus how far the torso leans forward
+const body = (x, y, lean, a, f, o = {}) => ({ hip: [x, y], sh: [x + 40 * Math.sin(rad(lean)), y - 40 * Math.cos(rad(lean))], a, f, ...o });
+const hang = (y, f, o = {}) => ({ hip: [98, y + 40], sh: [98, y], a: [103, 18], f, ...o });
+const FLOOR = { floor: 1 }, BAR = { bar: 1 };
+const FIGURES = {
+  "push-wall":   { p: line(85, 158, 75, [148, 66]), q: line(85, 158, 60, [148, 66]), wall: 150, floor: 1 },
+  "push-raised": { p: line(35, 158, 48, [125, 116]), q: line(35, 158, 34, [125, 116]), box: [116, 119, 50], floor: 1 },
+  "push-floor":  { p: line(30, 155, 23, [118, 159]), q: line(30, 155, 7, [118, 159]), floor: 1, low: 1 },
+  "push-feetup": { p: line(36, 122, 2, [124, 159]), q: line(36, 122, -14, [124, 159]), box: [8, 129, 38], floor: 1, low: 1 },
+  "push-trx":    { p: line(32, 155, 41, [120, 128]), q: line(32, 155, 26, [120, 128]), strap: [130, 6], floor: 1 },
+  "row-tall":    { p: line(95, 158, 65, [101, 52], { e: -1, left: 1 }), q: line(95, 158, 78, [100, 57], { e: -1 }), strap: [40, 6], floor: 1 },
+  "row-lean":    { p: line(85, 158, 45, [123, 64], { e: -1, left: 1 }), q: line(85, 158, 60, [117, 66], { e: -1 }), strap: [70, 6], floor: 1 },
+  "row-low":     { p: line(48, 156, 12, [138, 97], { e: -1, left: 1 }), q: line(48, 156, 26, [134, 98], { e: -1 }), strap: [140, 6], floor: 1 },
+  "pull-lower":  { p: hang(31, [92, 120]), q: hang(58, [92, 147]), bar: 1, floor: 1, s: 7, slow: 1 },
+  "pull-up":     { p: hang(58, [92, 147]), q: hang(31, [92, 120]), bar: 1, floor: 1 },
+  "wall-sit":    { p: body(72, 131, 0, [94, 124], [98, 157]), q: body(72, 131, 0, [94, 123], [98, 157]), wall: 62, floor: 1, hold: 1 },
+  "squat-trx":   { p: body(95, 106, 0, [133, 78], [95, 158]), q: body(76, 134, 24, [128, 86], [95, 158]), strap: [180, 6], floor: 1 },
+  "split-squat": { p: body(91, 115, 0, [98, 108], [120, 158], { g: [62, 155] }), q: body(91, 137, 0, [98, 130], [120, 158], { g: [62, 155] }), floor: 1 },
+  "split-trx":   { p: body(104, 107, 4, [112, 100], [112, 158], { g: [57, 118] }), q: body(95, 133, 10, [106, 126], [112, 158], { g: [54, 122] }), strap: [40, 6], strapTo: "g", floor: 1 },
+  "one-leg":     { p: body(95, 106, 0, [133, 78], [95, 158], { g: [118, 150] }), q: body(78, 137, 26, [130, 88], [95, 158], { g: [129, 143] }), strap: [180, 6], floor: 1 },
+  "dead-bug":    { p: { hip: [112, 151], sh: [72, 151], a: [72, 111], b: [34, 142], f: [162, 145], g: [138, 125] }, q: { hip: [112, 151], sh: [72, 151], a: [34, 142], b: [72, 111], f: [138, 125], g: [162, 145] }, floor: 1, polar: 1, s: 5, low: 1 },
+  "plank":       { p: line(35, 155, 10, [146, 158]), q: line(35, 155, 11, [146, 158]), floor: 1, hold: 1, low: 1 },
+  "side-plank":  { p: line(35, 155, 12, [125, 96], { b: [143, 158] }), q: line(35, 155, 13, [125, 95], { b: [143, 158] }), floor: 1, hold: 1, low: 1 },
+  "knee-raise":  { p: hang(57, [96, 149]), q: hang(57, [122, 109]), bar: 1, floor: 1, polar: 1 },
+  "leg-raise":   { p: hang(57, [96, 149]), q: hang(57, [149, 92]), bar: 1, floor: 1, polar: 1 },
+  "curl-tall":   { p: line(95, 158, 66, [99, 52], { e: -1, left: 1 }), q: line(95, 158, 78, [101, 52], { e: -1 }), strap: [40, 6], floor: 1 },
+  "calf-two":    { p: body(95, 105.1, 0, [98, 104], [95, 157], { toe: [105, 161] }), q: body(98, 95.1, 0, [101, 94], [98, 147], { toe: [105, 161] }), floor: 1 },
+  "triceps":     { p: line(60, 158, 48, [137, 74]), q: line(60, 158, 58, [144, 64]), strap: [48, 6], floor: 1 },
+  "calf-slow":   { p: body(95, 105.1, 0, [98, 104], [95, 157], { toe: [105, 161] }), q: body(98, 95.1, 0, [101, 94], [98, 147], { toe: [105, 161] }), floor: 1, s: 6 },
+  "curl-lean":   { p: line(85, 158, 45, [123, 64], { e: -1, left: 1 }), q: line(85, 158, 60, [119, 60], { e: -1 }), strap: [70, 6], floor: 1 },
+  "calf-one":    { p: body(95, 105.1, 0, [131, 80], [95, 157], { toe: [105, 161], g: [76, 141] }), q: body(98, 95.1, 0, [131, 74], [98, 147], { toe: [105, 161], g: [79, 131] }), wall: 134, floor: 1 },
+  "dead-hang":   { p: hang(57, [94, 149]), q: hang(57.6, [97, 149]), bar: 1, floor: 1, hold: 1 },
+  "calf-one-slow": { p: body(95, 105.1, 0, [131, 80], [95, 157], { toe: [105, 161], g: [76, 141] }), q: body(98, 95.1, 0, [131, 74], [98, 147], { toe: [105, 161], g: [79, 131] }), wall: 134, floor: 1, s: 6 },
+  "chin-up":     { p: hang(58, [92, 147]), q: hang(30, [92, 119]), bar: 1, floor: 1 },
+  "towel-hang":  { p: hang(82, [80, 158], { a: [103, 43] }), q: hang(82.6, [82, 158], { a: [103, 43] }), bar: 1, towel: 1, floor: 1, hold: 1 }
+};
+
+const mix = (a, b, t) => a + (b - a) * t;
+const mix2 = (a, b, t) => [mix(a[0], b[0], t), mix(a[1], b[1], t)];
+// swing a limb around its joint instead of sliding its end in a straight line
+function swing(r1, a, r2, b, t) {
+  const A = Math.atan2(a[1] - r1[1], a[0] - r1[0]); let B = Math.atan2(b[1] - r2[1], b[0] - r2[0]);
+  while (B - A > Math.PI) B -= 2 * Math.PI; while (A - B > Math.PI) B += 2 * Math.PI;
+  const l = mix(Math.hypot(a[0] - r1[0], a[1] - r1[1]), Math.hypot(b[0] - r2[0], b[1] - r2[1]), t), g = mix(A, B, t), r = mix2(r1, r2, t);
+  return [r[0] + l * Math.cos(g), r[1] + l * Math.sin(g)];
+}
+// two equal bones from r toward e: returns the middle joint and the end
+function bend(r, e, len, sign) {
+  let dx = e[0] - r[0], dy = e[1] - r[1], d = Math.hypot(dx, dy) || 1;
+  dx /= d; dy /= d; d = Math.min(d, 2 * len - .01);
+  const h = Math.sqrt(len * len - d * d / 4) * sign;
+  return [[r[0] + dx * d / 2 - dy * h, r[1] + dy * d / 2 + dx * h], [r[0] + dx * d, r[1] + dy * d]];
+}
+const path = (pts, w, c) => `<polyline points="${pts.map(p => p.map(n => n.toFixed(1)).join()).join(" ")}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+
+function drawFigure(id, t) {
+  const F = FIGURES[id], { p, q } = F, hip = mix2(p.hip, q.hip, t), sh = mix2(p.sh, q.sh, t);
+  const end = (k, root) => F.polar ? swing(p[root], p[k], q[root], q[k], t) : mix2(p[k], q[k], t);
+  const near = "#f6f4ea", far = "#8d9b92", prop = "#5b6d63", e = p.e || 1;
+  const [elbow, hand] = bend(sh, end("a", "sh"), 20, e), [knee, ankle] = bend(hip, end("f", "hip"), 26, -1);
+  let s = "";
+  if (F.floor) s += path([[4, 165], [196, 165]], 2, prop);
+  if (F.wall) s += path([[F.wall, 20], [F.wall, 165]], 5, prop);
+  if (F.box) s += `<rect x="${F.box[0]}" y="${F.box[1]}" width="${F.box[2]}" height="${164 - F.box[1]}" rx="4" fill="${prop}"/>`;
+  if (F.bar) s += path([[62, 16], [142, 16]], 5, prop);
+  if (F.towel) s += path([[103, 16], [103, 52]], 5, "#ffd24a");
+  let far1 = "";
+  let g = null;
+  if (p.b) { const [j, k] = bend(sh, end("b", "sh"), 20, e); far1 += path([sh, j, k], 7, far); }
+  if (p.g) { const [j, k] = bend(hip, end("g", "hip"), 26, -1); g = k; far1 += path([hip, j, k], 8, far); }
+  s += far1;
+  if (F.strap) { s += path([F.strap, F.strapTo === "g" ? g : hand], 2.5, "#ffd24a") + `<circle cx="${F.strap[0]}" cy="${F.strap[1]}" r="4" fill="#ffd24a"/>`; }
+  const ux = (sh[0] - hip[0]) / 40, uy = (sh[1] - hip[1]) / 40;
+  // feet: a fixed toe for calf raises, otherwise square to the shin
+  const sx = (ankle[0] - knee[0]) / 26, sy = (ankle[1] - knee[1]) / 26, way = p.left ? -1 : 1;
+  const toe = p.toe || [ankle[0] + 9 * way * sy + 2 * sx, ankle[1] - 9 * way * sx + 2 * sy];
+  s += path([hip, knee, ankle, toe], 8, near) + path([hip, sh], 12, near) + path([sh, [sh[0] + ux * 9, sh[1] + uy * 9]], 6, near);
+  s += `<circle cx="${(sh[0] + ux * 17).toFixed(1)}" cy="${(sh[1] + uy * 17).toFixed(1)}" r="9" fill="${near}"/>`;
+  s += path([sh, elbow, hand], 9.5, "#0a100d") + path([sh, elbow, hand], 7, F.hold ? "#f6f4ea" : "#ffe9a6");
+  return s;
+}
+// floor moves get a closer view
+const view = id => FIGURES[id].low ? "0 78 200 92" : "0 0 200 170";
+const still = matchMedia("(prefers-reduced-motion: reduce)");
+let raf = 0;
+function play(svg, id) {
+  cancelAnimationFrame(raf);
+  const F = FIGURES[id], secs = F.s || (F.hold ? 4 : 3), t0 = performance.now();
+  if (still.matches) { svg.innerHTML = `<g opacity=".3">${drawFigure(id, 0)}</g>${drawFigure(id, 1)}`; return; }
+  (function tick(now) {
+    if (!svg.isConnected) return;
+    const c = Math.max(0, now - t0) / 1000 / secs % 1;
+    // slow: a long way down, a quick reset. Otherwise there and back, easing.
+    const t = F.slow ? (c < .8 ? c / .8 : 1 - (c - .8) / .2) : (1 - Math.cos(c * 2 * Math.PI)) / 2;
+    svg.innerHTML = drawFigure(id, t);
+    raf = requestAnimationFrame(tick);
+  })(t0);
+}
+
+/* =====================================================================
+   SAVING: one record in localStorage, with a version number.
+   Raise VERSION and add a step to MIGRATE when the shape changes.
+   ===================================================================== */
+const KEY = "skilltree.save", VERSION = 1;
+const MIGRATE = { /* 1: old => ({ ...old, v: 2, somethingNew: [] }) */ };
+let canSave = true;
+const obj = x => x && typeof x === "object" && !Array.isArray(x) ? x : {};
+function fresh() { return { v: VERSION, since: new Date().toISOString(), opens: 0, gear: {}, branches: {} }; }
+function tidy(s) { // fill in anything missing, so new moves or gear never break an old save
+  const gear = obj(s.gear), br = obj(s.branches), out = { ...s, gear: {}, branches: {}, opens: Number(s.opens) || 0 };
+  if (isNaN(Date.parse(s.since))) out.since = new Date().toISOString();
+  for (const id in DATA.gear) out.gear[id] = typeof gear[id] === "boolean" ? gear[id] : DATA.gear[id].on;
+  for (const id in DATA.branches) {
+    const b = obj(br[id]), max = DATA.branches[id].levels.length;
+    out.branches[id] = { level: Number.isInteger(b.level) && b.level >= 1 && b.level <= max ? b.level : DATA.branches[id].start, hits: b.hits === 1 || b.hits === 2 ? b.hits : 0 };
+  }
+  return out;
+}
+function warn(msg) { const w = document.getElementById("warn"); w.textContent = msg; w.hidden = false; }
+function load() {
+  let raw = null;
+  try { raw = localStorage.getItem(KEY); }
+  catch { canSave = false; warn("This browser is blocking storage, so nothing you do here will be saved."); return tidy(fresh()); }
+  if (raw === null) return tidy(fresh());
+  try {
+    let s = JSON.parse(raw);
+    if (!s || !Number.isInteger(s.v)) throw 0;
+    if (s.v > VERSION) { canSave = false; warn("Your data was saved by a newer version of this app. It's untouched, and saving is off until you update."); return tidy(fresh()); }
+    while (s.v < VERSION) s = MIGRATE[s.v](s);
+    return tidy(s);
+  } catch {
+    try { localStorage.setItem(KEY + ".damaged", raw); warn("Your saved data couldn't be read. A copy was kept, and the app started fresh."); }
+    catch { canSave = false; warn("Your saved data couldn't be read. It's untouched, and saving is off."); }
+    return tidy(fresh());
+  }
+}
+function save() {
+  if (!canSave) return;
+  try { localStorage.setItem(KEY, JSON.stringify(state)); }
+  catch { warn("That change couldn't be saved. Your phone's storage may be full or blocked."); }
+}
+
+/* ===== RANKS ===== */
+const STEPS = ["I", "II", "III"];
+const rankName = b => b.level ? `${DATA.tiers[b.level - 1].name} ${STEPS[b.hits]}` : "Not placed yet";
+// tier badges gain a side as you climb: triangle, square, pentagon, hexagon, then a cut gem
+function badge(level, kind, steps = -1) {
+  const n = [3, 4, 5, 6, 8][level - 1], c = DATA.tiers[level - 1].color, on = kind !== "locked";
+  const ring = (r, cy = 30) => Array.from({ length: n }, (_, i) => { const a = i / n * 2 * Math.PI - Math.PI / 2 + (n === 8 ? Math.PI / 8 : 0); return [30 + r * Math.cos(a), cy + r * Math.sin(a)].map(v => v.toFixed(1)).join(); });
+  const cy = n === 3 ? 34 : 30, o = ring(25, cy), m = ring(12, cy);
+  let s = `<polygon points="${o.join(" ")}" fill="${on ? c : "#0d1411"}" stroke="${on ? c : "#7b8d83"}" stroke-width="4" stroke-linejoin="round"/>`;
+  if (on) s += o.map((p, i) => `<path d="M${p}L${o[(i + 1) % n]}L${m[(i + 1) % n]}L${m[i]}Z" fill="#000" opacity="${(.1 + .3 * i / n).toFixed(2)}"/>`).join("") + `<polygon points="${m.join(" ")}" fill="#fff" opacity=".45"/>`;
+  else s += `<text x="30" y="${cy + 7}" text-anchor="middle" font-size="20" font-weight="700" fill="#b9c6bd">${level}</text>`;
+  if (steps >= 0) for (let i = 0; i < 3; i++) s += `<rect x="${12 + i * 13}" y="61" width="10" height="5" rx="2" fill="${i <= steps ? c : "#46554c"}"/>`;
+  return s;
+}
+const svg = (cls, inner, box = "0 0 60 60") => `<svg class="${cls}" viewBox="${box}" aria-hidden="true">${inner}</svg>`;
+
+/* ===== SCREENS ===== */
+const $ = id => document.getElementById(id);
+const nameOf = ids => ids.map(m => DATA.moves[m].name).join(" + ");
+function goal(m) {
+  const t = DATA.targets[m.target];
+  return `${t.sets} x ${t.secs ? t.secs + " sec" : t.reps + " reps"}${m.side ? " each side" : ""}`;
+}
+const missing = m => m.gear.filter(g => !state.gear[g]).map(g => DATA.gear[g].name);
+
+function drawTree() {
+  const ids = Object.keys(DATA.branches), W = 375, H = 520, n = ids.length, gap = W / n;
+  const pos = (i, l) => { const x = gap * (i + .5), droop = Math.abs(i - (n - 1) / 2) * 13; return [x, 420 - (l - 1) * 88 + droop - 14]; };
+  let lines = "", nodes = "";
+  ids.forEach((id, i) => {
+    const b = DATA.branches[id], st = state.branches[id], [x, y] = pos(i, 1), top = pos(i, b.levels.length);
+    lines += `<path d="M${W / 2} ${H}C${W / 2} ${H - 34} ${x} ${H - 8} ${x} ${y}L${top}" fill="none" stroke="#46554c" stroke-width="5"/>`;
+    if (st.level) { const now = pos(i, st.level); lines += `<path d="M${W / 2} ${H}C${W / 2} ${H - 34} ${x} ${H - 8} ${x} ${y}L${now}" fill="none" stroke="${DATA.tiers[st.level - 1].color}" stroke-width="5"/>`; }
+    b.levels.forEach((ms, k) => {
+      const l = k + 1, [nx, ny] = pos(i, l), kind = !st.level || l > st.level ? "locked" : l === st.level ? "now" : "passed";
+      const label = `${b.name} level ${l}, ${nameOf(ms)}, ${!st.level ? "not placed yet" : kind === "now" ? "current, " + rankName(st) : kind}`;
+      nodes += `<button class="${kind}" data-open="${id}:${l}" aria-label="${label}" style="--t:${DATA.tiers[k].color};left:${nx / W * 100}%;top:${ny / H * 100}%">${svg("", badge(l, kind, kind === "now" ? st.hits : -1))}</button>`;
+    });
+    nodes += `<div class="name" style="left:${x / W * 100}%;top:${(top[1] - 52) / H * 100}%">${b.name}</div>`;
+  });
+  const placed = ids.filter(id => state.branches[id].level).length;
+  $("tree").innerHTML = `<h1>Skill Tree</h1><p class="soft">${placed === n ? "All branches are placed." : `${placed} of ${n} branches placed.`} Tap any badge to see the move.</p>
+    <div id="map">${svg("", lines, `0 0 ${W} ${H}`)}${nodes}</div>
+    <ul class="rows">${ids.map(id => { const st = state.branches[id], b = DATA.branches[id]; return `<li><button data-open="${id}:${st.level || 1}">${svg("badge", st.level ? badge(st.level, "now", st.hits) : badge(1, "locked"))}<span><b>${b.name}: ${rankName(st)}</b><span class="soft">${st.level ? nameOf(b.levels[st.level - 1]) : "Placement test comes next"}</span></span></button></li>`; }).join("")}</ul>`;
+}
+function drawMoves() {
+  $("moves").innerHTML = `<h1>Moves</h1>` + Object.entries(DATA.branches).map(([id, b]) => `<h2 style="margin-top:26px">${b.name}</h2><ul class="rows" style="margin-top:8px">` +
+    b.levels.flatMap((ms, k) => ms.map((m, j) => `<li><button data-open="${id}:${k + 1}:${j}">${svg("pic", drawFigure(m, FIGURES[m].slow ? .2 : 1), view(m))}<span><b>${DATA.moves[m].name}</b><span class="soft">${DATA.tiers[k].name}, ${goal(DATA.moves[m])}</span></span></button></li>`)).join("") + `</ul>`).join("");
+}
+function drawGear() {
+  const day = new Date(state.since).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+  $("gear").innerHTML = `<h1>My gear</h1><p class="soft">Tick what you have today.</p>` +
+    Object.entries(DATA.gear).map(([id, g]) => `<button class="gear" role="switch" data-gear="${id}" aria-checked="${state.gear[id]}">${g.name}<i></i></button>`).join("") +
+    `<h2 style="margin-top:32px">Saved data</h2><p>${canSave ? `Opened ${state.opens} ${state.opens === 1 ? "time" : "times"} since ${day}.` : "Saving is off."}</p><p class="soft">If that number goes back to 1, your phone cleared the app's data.</p>`;
+}
+
+let open = null; // what the sheet is showing: { id, level, pick }
+function showSheet() {
+  const { id, level, pick } = open, b = DATA.branches[id], st = state.branches[id], ids = b.levels[level - 1], m = DATA.moves[ids[pick]], gone = missing(m);
+  const prev = level > 1 ? nameOf(b.levels[level - 2]) : "";
+  const how = !st.level ? "This branch needs a placement test before it has a rank."
+    : level < st.level ? "Passed. You're already above this level."
+    : level > st.level ? `Locked. Hit the target on ${prev} in 2 separate sessions to open it.`
+    : `You're here. Hit ${ids.length > 1 ? "both targets" : "the target"} in ${2 - st.hits} more separate ${st.hits === 1 ? "session" : "sessions"} to finish this tier.`;
+  const kind = st.level && level <= st.level ? "now" : "locked";
+  document.querySelector(".scrolls").innerHTML = `<div class="top">${svg("badge", badge(level, kind))}<div><div class="soft">${b.name}, ${DATA.tiers[level - 1].name}</div><h2 id="sheetName">${m.name}</h2></div></div>
+    ${ids.length > 1 ? `<div class="pair">${ids.map((x, i) => `<button data-pick="${i}" aria-pressed="${i === pick}">${DATA.moves[x].name}</button>`).join("")}</div>` : ""}
+    <svg class="stage" viewBox="${view(ids[pick])}" role="img" aria-label="Animated figure showing the ${m.name}"></svg>
+    <div class="target">${goal(m)}</div><p>${how}</p>
+    ${gone.length ? `<p><strong>Needs ${gone.join(" and ")}, which you've switched off.</strong></p>` : ""}
+    <ul>${m.cues.map(c => `<li>${c}</li>`).join("")}</ul>`;
+  $("down").disabled = level === 1; $("up").disabled = level === b.levels.length;
+  if (!$("sheet").open) $("sheet").showModal();
+  document.querySelector(".scrolls").scrollTop = 0;
+  play(document.querySelector(".stage"), ids[pick]);
+}
+function showTab(tab) {
+  for (const s of ["tree", "moves", "gear"]) $(s).hidden = s !== tab;
+  document.querySelectorAll("nav button").forEach(b => b.dataset.tab === tab ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"));
+  ({ tree: drawTree, moves: drawMoves, gear: drawGear })[tab]();
+  scrollTo(0, 0);
+}
+document.addEventListener("click", ev => {
+  const b = ev.target.closest("button"); if (!b) { if (ev.target === $("sheet")) $("sheet").close(); return; }
+  if (b.dataset.tab) showTab(b.dataset.tab);
+  else if (b.dataset.open) { const [id, l, j] = b.dataset.open.split(":"); open = { id, level: +l, pick: +(j || 0) }; showSheet(); }
+  else if (b.dataset.pick) { open.pick = +b.dataset.pick; showSheet(); }
+  else if (b.dataset.gear) { const g = b.dataset.gear; state.gear[g] = !state.gear[g]; b.setAttribute("aria-checked", state.gear[g]); save(); }
+  else if (b.id === "close") $("sheet").close();
+  else if (b.id === "up" || b.id === "down") { open.level += b.id === "up" ? 1 : -1; open.pick = 0; showSheet(); }
+});
+$("sheet").addEventListener("close", () => cancelAnimationFrame(raf));
+
+const state = load();
+state.opens++;
+save();
+showTab("tree");
+</script>
+</body>
+</html>
