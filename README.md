@@ -15,6 +15,7 @@ A personal calisthenics tracker in one file, `index.html`. No frameworks, build 
 - `max`, `easy` and `band` set the monthly max week, the planned easy week, the stuck-move suggestions and the extra band sets.
 - `medals` are the badges that rank up (with their five tiers) and the monthly ones; `badges` are one-time milestones. A lock lists only the closest prerequisite on each path.
 - `cover` says which harder moves cover an easier one in a lock, so nobody has to go back and log it.
+- `warmup` picks the short warm-up before a normal workout. Nothing in it is saved as a result.
 - `max.warm`, `max.climb` and `max.tempo` set the warm-up steps before a max test, the step-by-step climb for skills, and the optional tempo maxes.
 - `miss` sets what happens when a set falls short, `noFail` lists moves that are never taken to failure, and `showcase` picks the unlocks a move shows first.
 - `recipes` say what to train for 23 goals. The training numbers come from `research/training-rules.js`, which marks what is sourced and what is a guess.

@@ -407,6 +407,9 @@ const DATA = {
     { name: "Speed day", pace: "standard", fast: true, say: "One explosive move first, while you're fresh." },
     { name: "Volume day", pace: "standard", say: "Normal pace. The best day to beat your numbers." }
   ],
+  // Warm-up before a normal workout: for each part, the first move here you can do that's no harder than today's.
+  // Then "easy" reps of an easier version of today's main push and pull. Nothing in it is saved as a result.
+  warmup: { parts: [["push", "wrist-rock 10 towel-wring 10"], ["push", "scap-push 8 wall-slide 8"], ["pull", "scap-pull 5 wall-slide 8"], ["legs", "hinge-two 10 glute-bridge 10"], ["legs", "squat-body 8 squat-trx 8"], ["core", "bird-dog 5 dead-bug 5"]], easy: 5, lead: ["push", "pull"] },
   // Max week: after this many training weeks (2 or more workouts each), 3 full-body days that
   // each test some areas all out and keep the rest light. "covers" are muscles left out of the light work.
   max: { after: 3, keepDays: 14, rest: 180, exitTimes: 1.5, painDays: 7,
@@ -1219,7 +1222,7 @@ function tidy(s) { // fill in anything missing, so new moves or gear never break
   for (const k of ["skipMax", "skipEasy", "seenMax"]) out[k] = when(s[k]) ? s[k] : "";
   out.backup = when(s.backup) ? s.backup : "";
   const d = obj(s.day), items = tidyItems((Array.isArray(d.items) ? d.items : []).map(x => obj(x).lite === true && x.left < 3 ? { ...x, left: x.left + 1 } : x));
-  out.day = when(d.start) && items.length ? { start: d.start, last: Number(d.last) || Date.parse(d.start), at: Number.isInteger(d.at) && d.at >= 0 && d.at <= items.length ? d.at : 0, rest: Number(d.rest) || 0, was: {}, ...dayFlags(d), items } : null;
+  out.day = when(d.start) && items.length ? { start: d.start, last: Number(d.last) || Date.parse(d.start), at: Number.isInteger(d.at) && d.at >= 0 && d.at <= items.length ? d.at : 0, rest: Number(d.rest) || 0, was: {}, ...dayFlags(d), items, ...(Array.isArray(d.prep) ? { prep: d.prep.filter(x => DATA.moves[obj(x).id] && Number.isInteger(x.n) && x.n > 0 && x.n < 100).map(x => ({ id: x.id, n: x.n })), prepAt: Number.isInteger(d.prepAt) && d.prepAt >= 0 ? d.prepAt : 0 } : {}) } : null;
   if (out.day) {
     for (const id in obj(d.was)) if (DATA.moves[id]) out.day.was[id] = tidyBest(d.was[id]);
     out.day.wasFast = {}; for (const id in obj(d.wasFast)) if (DATA.moves[id]) out.day.wasFast[id] = num(d.wasFast[id]);
@@ -2256,6 +2259,18 @@ function testMove(area) { // the goal move if it belongs here, else your main mo
 const steady = x => x.id && hasPace(x.id) ? { ...x, pace: ownCount(x.id) ? "slow" : "standard" } : x;
 function easyItem(track, m, sets, n) { const to = today(m); return steady({ track, level: state.branches[track].level, for: m, id: to, sets: [], left: sets, easy: true, ...(to ? { aim: Math.max(1, Math.round(n)) } : {}) }); }
 const jointsOf = id => { const J = DATA.max.warm.joints, a = words(J[DATA.moves[id].muscle] || J[WHERE[id].level ? WHERE[id].branch : trackOf(id)]), out = []; for (let i = 0; i < a.length; i += 2) if (a[i] !== id && fits(a[i])) out.push({ id: a[i], n: +a[i + 1] }); return out; };
+function warmupFor(items) { // [{ id, n }] for today's workout. Max tests bring their own
+  const out = [], W = DATA.warmup, main = t => items.find(x => x.track === t && x.id && !x.test && !x.goal && !hurts(x.id)), add = (id, n) => { if (id && !out.some(x => x.id === id)) out.push({ id, n }); };
+  if (items.some(x => x.test)) return [];
+  for (const [t, list] of W.parts) {
+    const a = words(list), m = main(t); if (!m) continue;
+    for (let i = 0; i < a.length; i += 2) if (fits(a[i]) && !out.some(x => x.id === a[i]) && (diffOf[a[i]] <= Math.max(diffOf[m.id], 2))) { add(a[i], +a[i + 1]); break; }
+  }
+  for (const t of W.lead) { const m = main(t); let e = m && !isHold(DATA.moves[m.id]) ? gentler(m.id) : null; while (e && (ownCount(e) || isHold(DATA.moves[e]))) e = gentler(e); add(e, W.easy); }
+  return out;
+}
+const warmupMins = list => Math.max(1, Math.round(list.reduce((n, x) => n + x.n * 2.5 * (DATA.moves[x.id].side ? 2 : 1) + 12, 0) / 60));
+const warmupStep = () => { const D = state.day; if (!D || !D.prep) return null; while (D.prepAt < D.prep.length && !fits(D.prep[D.prepAt].id)) D.prepAt++; return D.prep[D.prepAt] || null; };
 function rampFor(id) { // the warm-up steps before a max test: [{ id, n, rest }]
   const W = DATA.max.warm, best = obj(state.day && state.day.was[id] || state.bests[id]).one || 0, out = [];
   if (best >= W.few) for (const x of W.shares) out.push({ id, n: Math.min(W.most, Math.max(1, Math.round(best * x))) });
@@ -2393,13 +2408,13 @@ function drawWorkout() {
   if (D) return drawLive();
   if (showPast) return drawHistory();
   const kind = weekKind(), ready = Object.keys(DATA.branches).some(id => state.branches[id].level), past = state.sessions[state.sessions.length - 1];
-  const day = planDay();
+  const day = planDay(), prep = warmupFor(day);
   const rows = Object.entries(DATA.branches).map(([id, b]) => {
     const st = state.branches[id];
     if (!st.level) return `<h2 class="track">${b.name}</h2><p class="soft">No level yet, so it's left out of your workout.</p><button class="big quiet" data-test="${id}">Find my ${b.name} level</button>`;
     return `<h2 class="track">${b.name} <span class="soft">level ${st.level}, ${stageText(id)}</span></h2>${tooTough(id) ? `<div class="note"><p><strong>${b.name} has been tough ${DATA.rules.toughInARow} sessions running.</strong> Want to step back to ${nameOf(b.levels[st.level - 2])} for a while? Your ranks stay.</p><div class="pair"><button data-stay="${id}">Stay here</button><button class="go" data-back="${id}" data-level="${st.level - 1}" data-sure="1">Go to level ${st.level - 1}</button></div></div>` : ""}${stallNote(id)}<ul class="rows" style="margin-top:6px">` + (day.filter(x => x.track === id && !x.goal && !x.test && x.pace !== "fast").map(planRow).join("") || `<li class="soft">${day.some(x => x.track === id && x.test) ? "Today's max test takes" : day.some(x => x.track === id && x.pace === "fast") ? "Explosive work takes" : "Goal work takes"} its place today.</li>`) + `</ul>${stage(id).open && !isTop(id) ? `<button class="big quiet" data-up="${id}">Move up to ${nameOf(b.levels[st.level])} now</button>` : ""}<button class="text" data-test="${id}">Retake the ${b.name} placement test</button>`;
   });
-  $("workout").innerHTML = switcher() + `<h1>Full-body workout</h1>${saved ? `<div class="note" role="status">${saved}</div>` : ""}${ready ? maxResults() : ""}${kind.max || kind.easy ? `<p>About ${planMins(day)} minutes.</p>` : `<p><strong>${dayType().name}.</strong> ${dayType().say} Stop a rep or so short of failure; max week is for that. About ${planMins(day)} minutes.</p>`}${ready ? weekCard() : ""}${backupDue() ? `<div class="note"><p><strong>Time for a backup.</strong> ${state.backup ? `Your last one was ${shortDay(state.backup)}.` : "You haven't made one yet."}</p><button class="big quiet" data-gotobackup="1">Go to backup</button></div>` : ""}${ready ? `<button class="big" data-live="start">Start workout</button>` : ""}${restRow()}${ready ? goalCard() + (state.goal && !state.goal.done && !goalOver() ? `<button class="gear" role="switch" data-short="1" aria-checked="${state.short}"><span>Keep workouts short<span class="soft">Goal work every other session, in place of that area's normal move</span></span><i></i></button>` : "") : ""}${day.some(x => x.test) ? `<h2 class="track">Max tests</h2><ul class="rows" style="margin-top:6px">${day.filter(x => x.test).map(planRow).join("")}</ul>` : ""}${day.some(x => x.pace === "fast" && !x.goal) ? `<h2 class="track">Speed work</h2><ul class="rows" style="margin-top:6px">${day.filter(x => x.pace === "fast" && !x.goal).map(planRow).join("")}</ul>` : ""}${day.some(x => x.goal) ? `<h2 class="track">Goal work</h2><ul class="rows" style="margin-top:6px">${day.filter(x => x.goal).map(planRow).join("")}</ul>` : ""}` + rows.join("") +
+  $("workout").innerHTML = switcher() + `<h1>Full-body workout</h1>${saved ? `<div class="note" role="status">${saved}</div>` : ""}${ready ? maxResults() : ""}${kind.max || kind.easy ? `<p>About ${planMins(day)} minutes.</p>` : `<p><strong>${dayType().name}.</strong> ${dayType().say} Stop a rep or so short of failure; max week is for that. About ${planMins(day)} minutes${prep.length ? `, plus a ${warmupMins(prep)}-minute warm-up you can skip` : ""}.</p>`}${ready ? weekCard() : ""}${backupDue() ? `<div class="note"><p><strong>Time for a backup.</strong> ${state.backup ? `Your last one was ${shortDay(state.backup)}.` : "You haven't made one yet."}</p><button class="big quiet" data-gotobackup="1">Go to backup</button></div>` : ""}${ready ? `<button class="big" data-live="start">Start workout</button>` : ""}${restRow()}${ready ? goalCard() + (state.goal && !state.goal.done && !goalOver() ? `<button class="gear" role="switch" data-short="1" aria-checked="${state.short}"><span>Keep workouts short<span class="soft">Goal work every other session, in place of that area's normal move</span></span><i></i></button>` : "") : ""}${day.some(x => x.test) ? `<h2 class="track">Max tests</h2><ul class="rows" style="margin-top:6px">${day.filter(x => x.test).map(planRow).join("")}</ul>` : ""}${day.some(x => x.pace === "fast" && !x.goal) ? `<h2 class="track">Speed work</h2><ul class="rows" style="margin-top:6px">${day.filter(x => x.pace === "fast" && !x.goal).map(planRow).join("")}</ul>` : ""}${day.some(x => x.goal) ? `<h2 class="track">Goal work</h2><ul class="rows" style="margin-top:6px">${day.filter(x => x.goal).map(planRow).join("")}</ul>` : ""}` + rows.join("") +
     (past ? `<h2 class="track">Last workout</h2><p class="soft">${shortDay(past.start)}, about ${mins(past)} min</p>${summary(past)}${loadOf(past) ? `<p>About <strong>${lbs(loadOf(past))}</strong> moved in push-ups, pull-ups and dips. <span class="soft">That's an estimate.</span></p>` : ""}` : "");
 }
 const mainFor = it => { const ms = DATA.branches[it.track].levels[it.level - 1], used = state.day.items.map(x => x.for); return ms.find(m => !used.includes(m)) || ms[0]; };
@@ -2412,7 +2427,17 @@ const paceRow = it => {
   return `<div class="pair">${opts.map(p => `<button data-pace="${p}" aria-pressed="${it.pace === p}" ${it.sets.length && it.pace !== p ? "disabled" : ""}>${DATA.pace[p].name}</button>`).join("")}</div>${it.pace ? `<p class="soft">${DATA.pace[it.pace].say}.</p>` : ""}`;
 };
 const warmList = it => { const at = (it.warm || []).length; return `<p><strong>Warm up, then max.</strong> Keep these easy.</p><ul class="rows warm">${rampFor(it.id).map((w, i) => `<li${i === at ? ` aria-current="step"` : ""}><button data-open="${w.id}"><i>${i < at ? "&#10003;" : i + 1}</i><span>${unit(w.id, w.n)}, ${DATA.moves[w.id].name}</span></button></li>`).join("")}</ul>`; };
+function drawWarmup(w) {
+  const D = state.day, M = DATA.moves[w.id];
+  $("workout").innerHTML = `<div class="where"><span class="soft">Warm-up, about ${warmupMins(D.prep)} minutes</span><button data-live="warmhurt">This hurts</button></div><h1 class="live">${M.name}</h1>
+    <p><strong>${unit(w.id, w.n)}${M.side ? " each side" : ""}, easy.</strong> No rest needed between these. They don't count toward ranks or levels.</p>
+    <button class="figure" data-open="${w.id}" aria-label="How to do it"><svg class="stage" viewBox="${view(w.id)}" aria-hidden="true"></svg></button>
+    <ul class="rows warm">${D.prep.map((x, i) => `<li${i === D.prepAt ? ` aria-current="step"` : ""}><button data-open="${x.id}"><i>${i < D.prepAt ? "&#10003;" : i + 1}</i><span>${unit(x.id, x.n)}${DATA.moves[x.id].side ? " each side" : ""}, ${DATA.moves[x.id].name}</span></button></li>`).join("")}</ul>
+    <div class="dock"><p><strong>Warm-up ${D.prepAt + 1} of ${D.prep.length}:</strong> ${unit(w.id, w.n)}, ${M.name}</p><div class="pair" style="margin:0"><button class="log1" data-live="warmskipall">Skip warm-up</button><button class="log1 go" data-live="warmed">Done</button></div></div>`;
+  const stage = document.querySelector("#workout .stage"); if (!document.querySelector("dialog[open]")) play(stage, w.id);
+}
 function drawLive() {
+  const warm = warmupStep(); if (warm) return drawWarmup(warm);
   const D = state.day, it = look(), stop = `<div class="pair"><button data-live="next">Next move</button><button data-live="finish">Finish workout</button></div>`;
   const steps = `<div class="steps">${D.items.map((x, i) => { const s = !x.id || hurts(x.id) ? "&ndash;" : x.sets.length >= x.left ? "&#10003;" : i + 1; return `<button data-go="${i}" class="${s === i + 1 ? "" : "over"}"${i === D.at ? ` aria-current="step"` : ""} aria-label="${DATA.moves[x.id || x.for].name}, ${x.sets.length} of ${x.left} sets">${s}</button>`; }).join("")}</div>`;
   if (!it) {
@@ -2505,11 +2530,15 @@ function finish(b) {
 function pain(id, on) { if (on) state.hurt[id] = dayKey(); else delete state.hurt[id]; if (on && state.day) { state.day.rest = 0; stopTiming(); } save(); }
 function live(act, b) {
   const D = state.day; sound();
-  if (act === "start") { saved = ""; showPast = false; ready = 0; stopTiming(); state.day = { start: new Date().toISOString(), last: Date.now(), at: 0, rest: 0, was: {}, wasFast: {}, ...dayFlags(weekKind()), items: planDay() }; cur = null; if (!undone(state.day.items[0])) advance(); save(); awake(); showTab("workout"); return; }
+  if (act === "start") { saved = ""; showPast = false; ready = 0; stopTiming(); state.day = { start: new Date().toISOString(), last: Date.now(), at: 0, rest: 0, was: {}, wasFast: {}, ...dayFlags(weekKind()), items: planDay() }; state.day.prep = warmupFor(state.day.items); state.day.prepAt = 0; cur = null; if (!undone(state.day.items[0])) advance(); save(); awake(); showTab("workout"); return; }
   if (!D) return;
   if (act === "log") return logSet();
   if (act === "rushed" || act === "steady") return logSet(act);
   if (act === "finish") return finish(b);
+  if (["warmed", "warmskipall", "warmhurt"].includes(act)) {
+    const w = warmupStep(); if (act === "warmhurt" && w) pain(w.id, true); else if (act === "warmskipall") D.prepAt = D.prep.length; else D.prepAt++;
+    D.last = Date.now(); ready = 0; cur = null; if (!warmupStep() && !undone(D.items[D.at])) advance(); save(); drawWorkout(); scrollTo(0, 0); return;
+  }
   const it = D.items[D.at];
   if (act === "resume") D.last = Date.now();
   if (act === "next") { stopTiming(); advance(); }
