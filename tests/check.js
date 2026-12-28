@@ -46,6 +46,10 @@ let bad = 0; const ok = (n, c) => { console.log(c ? "PASS" : "FAIL", n); if (!c)
 
   // tree and sheet
   ok("tree fits 375px", await fits());
+  const clash = () => p.evaluate(() => { const out = []; for (const w of document.querySelectorAll("#tree .web")) { const parts = [...w.querySelectorAll(".node")].map(n => { const r = document.createRange(); r.selectNodeContents(n.querySelector("span")); return { id: n.dataset.open, text: [...r.getClientRects()], marks: [n.querySelector("svg"), ...n.querySelectorAll(".orbs circle"), ...n.querySelectorAll(":scope > i")].map(e => e.getBoundingClientRect()) }; });
+    const hit = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom + 2 && b.top < a.bottom + 2; for (const a of parts) for (const b of parts) if (a !== b && a.text.some(t => [...b.text, ...b.marks].some(m => hit(t, m)))) out.push(a.id + " x " + b.id); } return out; });
+  let cl0 = await clash(); ok("no name touches another move, in any muscle " + cl0, !cl0.length);
+  await p.addStyleTag({ content: ".node span{font-size:15px!important}" }); await p.evaluate(() => { drawTree(); }); const wide0 = (await clash()).length; await p.evaluate(() => { spaceTree(); drawTree(); }); cl0 = await clash(); ok("nor when names run longer, on a phone with wider letters " + cl0, wide0 > 0 && !cl0.length); await p.reload();
   ok("tap targets at least 44px", await p.evaluate(() => [...document.querySelectorAll("#tree button")].every(x => { const r = x.getBoundingClientRect(); return r.width >= 44 && r.height >= 44; })));
   await p.click('[data-open="push-floor"]'); await p.fill("#count", "10"); await p.click("#logit");
   ok("rank up shown", (await p.textContent("#rankup")).includes("Bronze III")); ok("rank up shows how rare it is", (await p.textContent("#rankup")).includes("78% can do this") && (await p.textContent("#rankup")).includes("Silver I, 68% can do this")); await p.click("#onward"); ok("sheet shows it too", (await p.textContent("#sheet .target")).includes("78% can do this"));

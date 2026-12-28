@@ -45,7 +45,7 @@ dialog .warn{position:static;margin:12px 18px 0}
 .req{list-style:none;padding:0!important}.req button{display:flex;gap:12px;align-items:center;width:100%;min-height:58px;text-align:left;border-top:1px solid #2c3a33;padding:8px 0}
 .req i{flex:none;width:26px;height:26px;border-radius:50%;border:3px solid var(--c);color:#10130f;font:800 15px/20px system-ui;text-align:center}.req .met i{background:var(--c)}
 .req span span{display:block}
-.node span{display:block;margin-top:9px;font-size:14px;font-weight:600;line-height:1.15;text-shadow:0 0 4px var(--bg),0 0 4px var(--bg),0 0 8px var(--bg)}
+.node span{display:block;padding:0 4px;margin-top:9px;font-size:14px;font-weight:600;line-height:1.15;text-shadow:0 0 4px var(--bg),0 0 4px var(--bg),0 0 8px var(--bg)}
 .node i{position:absolute;left:14px;top:-8px;width:26px;height:26px;border-radius:50%;background:var(--c);color:#10130f;font:800 16px/26px var(--head)}
 .node.now>svg{box-shadow:0 0 0 4px var(--bg),0 0 0 7px var(--c),0 0 30px 8px var(--c)}
 .rows{list-style:none;margin:18px 0 0;padding:0}
@@ -1375,7 +1375,7 @@ const WHERE = {}, WEB = {}; // WHERE[move] = { branch and level (0 if not in a t
     }
     const rows = Math.max(...Object.values(spot).map(p => p[0])) + 1, at = {};
     ids.forEach(m => { const [r, c] = spot[m]; at[m] = [X[c] + (c === 1 ? ((r * 7) % 3 - 1) * 16 : 0), 150 + r * ROW + [0, 20, -4][(c + r) % 3]]; });
-    WEB[mus] = { ids, at, h: 120 + rows * ROW };
+    WEB[mus] = { ids, at, spot, h: 120 + rows * ROW };
   }
 }
 // Links arriving from other moves: one dot per requirement, in the color of the
@@ -1388,7 +1388,25 @@ function orbs(id, x) {
     return `<path d="M${at(26)}L${at(38)}" stroke="${c}" stroke-width="2"/><circle cx="${cx}" cy="${cy}" r="5" fill="${n.met ? c : "#0d1411"}" stroke="${c}" stroke-width="2.5"/>`;
   }).join("") + lock + `</svg>`;
 }
+const label = m => `<span>${DATA.moves[m].name.replace(/-/g, "\u2011")}</span>`;
+let spaced = false;
+function spaceTree() { // names wrap differently on every phone, so measure them here and push rows down until nothing touches
+  const box = document.createElement("div"), all = Object.keys(DATA.moves), tall = {}; box.style.visibility = "hidden";
+  box.innerHTML = all.map(m => `<div class="node">${label(m)}</div>`).join(""); document.body.append(box);
+  all.forEach((m, i) => tall[m] = box.children[i].firstChild.offsetHeight); box.remove();
+  for (const W of Object.values(WEB)) {
+    const end = [0, 0, 0], rows = Math.max(...W.ids.map(m => W.spot[m][0])); let push = 0;
+    for (let r = 0; r <= rows; r++) {
+      const row = W.ids.filter(m => W.spot[m][0] === r), over = m => WHERE[m].level ? 44 : reqs(m).length ? 46 : 34; // circle, plus its number or requirement dots
+      push = Math.max(push, ...row.map(m => end[W.spot[m][1]] + 8 - (W.at[m][1] - over(m))));
+      for (const m of row) { W.at[m][1] += push; end[W.spot[m][1]] = W.at[m][1] + (WHERE[m].level ? 47 : 41) + tall[m]; }
+    }
+    W.h = Math.max(W.h + push, ...end.map(e => e + 24));
+  }
+  spaced = true;
+}
 function drawTree() {
+  if (!spaced) spaceTree();
   const all = Object.keys(WHERE), rarest = all.filter(m => rankOf(m)).sort((a, b) => RARITY[a][rankOf(a) - 1] - RARITY[b][rankOf(b) - 1])[0], todo = Object.keys(DATA.branches).filter(id => !state.branches[id].level), score = ids => ids.filter(m => rankOf(m)).length;
   $("tree").innerHTML = `<h1>Skill Tree</h1><p class="soft">${score(all)} of ${all.length} moves ranked. Tap a move to learn it and log a set. Numbered moves are your workout path. A padlock means a move needs strength from other moves first, and its dots fill in as you meet each one.</p>
     ${rarest ? `<button class="best" data-open="${rarest}"><span>Your rarest skill</span><b>${DATA.moves[rarest].name}</b><span class="rare">${rarity(rarest, rankOf(rarest))}</span></button>` : ""}
@@ -1406,7 +1424,7 @@ function drawTree() {
         const ax = (px + 2 * mx + x) / 4, ay = (py + 2 * my + y) / 4, deg = Math.atan2(y - py, x - px) * 180 / Math.PI;
         lines += `<path d="M${px} ${py}Q${mx} ${my} ${x} ${y}" fill="none" stroke="${c}" stroke-width="${main ? 5 : 2}"${lit ? ` style="filter:drop-shadow(0 0 4px ${c})"` : ""}/><path d="M-5 -6L5 0L-5 6Z" transform="translate(${ax.toFixed(1)} ${ay.toFixed(1)}) rotate(${deg.toFixed(0)})" fill="${c}"/>`;
         const glow = r ? DATA.tiers[Math.floor((r - 1) / 3)].color : "transparent";
-        nodes += `<button class="node${main ? " main" : ""}${locked(m) ? " locked" : ""}${here ? " now" : ""}" data-open="${m}" style="left:${x / 3.75}%;top:${y}px;--g:${glow}" aria-label="${DATA.moves[m].name}, ${main ? DATA.branches[w.branch].name + " level " + w.level + (here ? ", your current level" : "") : "side skill"}, ${locked(m) ? "locked, " + reqs(m).filter(q => q.met).length + " of " + reqs(m).length + " requirements met" : rankName(r)}">${svg("", badge(r, m))}${r ? "" : orbs(m, x)}<span>${DATA.moves[m].name.replace(/-/g, "\u2011")}</span>${main ? `<i>${w.level}</i>` : ""}</button>`;
+        nodes += `<button class="node${main ? " main" : ""}${locked(m) ? " locked" : ""}${here ? " now" : ""}" data-open="${m}" style="left:${x / 3.75}%;top:${y}px;--g:${glow}" aria-label="${DATA.moves[m].name}, ${main ? DATA.branches[w.branch].name + " level " + w.level + (here ? ", your current level" : "") : "side skill"}, ${locked(m) ? "locked, " + reqs(m).filter(q => q.met).length + " of " + reqs(m).length + " requirements met" : rankName(r)}">${svg("", badge(r, m))}${r ? "" : orbs(m, x)}${label(m)}${main ? `<i>${w.level}</i>` : ""}</button>`;
       }
       return `<section class="web" id="web-${bid}" style="--c:${b.color};height:${h}px"><svg class="lines" viewBox="0 0 375 ${h}" preserveAspectRatio="none" aria-hidden="true">${lines}</svg>
         <button class="hub" ${tag}><b>${b.name}</b><span>${score(ids)} of ${ids.length} ranked</span><i></i></button>${nodes}</section>`;
