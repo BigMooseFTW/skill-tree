@@ -1,6 +1,7 @@
 // Works out the LAYOUT table in index.html: where each move sits on its muscle's
 // 3-column web, with as few crossed links as it can find.
-// Run after adding moves: node tools/layout.js (needs Playwright). Moves missing
+// Run after adding moves: node tools/layout.js chest back (needs Playwright; only the muscles named are redone).
+// Numbered moves run top to bottom in every path the app can build. Gentle moves are placed by hand. Moves missing
 // from the table still show up; the page finds them a free spot by itself.
 const fs = require("fs"), path = require("path"), { chromium } = require("playwright"), FILE = path.resolve(__dirname, "../index.html");
 let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -8,10 +9,12 @@ const X = [63, 187, 312], ROW = 140, pos = ([r, c]) => [X[c] + (c === 1 ? ((r * 
 const side = (a, b, p) => Math.sign((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]));
 const cross = (a, b, c, d) => side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0;
 const near = (a, b, p) => { const dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy))); return Math.hypot(a[0] + t * dx - p[0], a[1] + t * dy - p[1]); };
-function solve(nodes) { // nodes: [{ id, from, level, track }]
-  const ix = Object.fromEntries(nodes.map((n, i) => [n.id, i])), par = nodes.map(n => n.from ? ix[n.from] : -1), n = nodes.length, hub = [187, 34];
+function solve({ nodes, before, base }) { // nodes: [{ id, from, d }], before: [[a, b]] a must sit above b, base: first row
+  const ix = Object.fromEntries(nodes.map((n, i) => [n.id, i])), par = nodes.map(n => ix[n.from] ?? -1), n = nodes.length, hub = [187, 34], order = before.map(([a, b]) => [ix[a], ix[b]]);
   const cost = at => {
     const P = at.map(pos), E = par.map((p, i) => [p < 0 ? hub : P[p], P[i], p, i]); let k = Math.max(...at.map(a => a[0])) * 3;
+    for (const [a, c] of order) if (at[a][0] >= at[c][0]) k += 200 + 20 * (at[a][0] - at[c][0]);
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (nodes[i].d + 1 < nodes[j].d && at[i][0] > at[j][0]) k += 1.5 * (nodes[j].d - nodes[i].d);
     E.forEach(([a, b, p, i], x) => {
       const dr = at[i][0] - (p < 0 ? -1 : at[p][0]);
       k += dr === 1 ? 0 : dr === 0 ? 3 : dr > 1 ? (dr - 1) ** 2 * 4 : 25 - dr * 12;
@@ -24,8 +27,8 @@ function solve(nodes) { // nodes: [{ id, from, level, track }]
   let best = null, bestK = Infinity;
   for (let run = 0; run < 5; run++) {
     // start in depth order, three to a row
-    const depth = i => par[i] < 0 ? 0 : 1 + depth(par[i]), order = nodes.map((_, i) => i).sort((a, b) => depth(a) - depth(b) || rnd() - .5), rows = Math.ceil(n / 3) + 4;
-    let at = []; order.forEach((i, k) => at[i] = [Math.floor(k / 3), k % 3]);
+    const depth = i => par[i] < 0 ? 0 : 1 + depth(par[i]), inDepth = nodes.map((_, i) => i).sort((a, b) => depth(a) - depth(b) || rnd() - .5), rows = Math.ceil(n / 3) + 4;
+    let at = []; inDepth.forEach((i, k) => at[i] = [Math.floor(k / 3), k % 3]);
     let k = cost(at); const steps = 20000 + n * 1200;
     for (let s = 0; s < steps; s++) {
       const T = 14 * (1 - s / steps) ** 2 + .05, i = Math.floor(rnd() * n);
@@ -36,16 +39,25 @@ function solve(nodes) { // nodes: [{ id, from, level, track }]
       if (k < bestK) { bestK = k; best = at.map(a => [...a]); }
     }
   }
-  const used = [...new Set(best.map(a => a[0]))].sort((a, b) => a - b); best = best.map(([r, c]) => [used.indexOf(r), c]);
+  const used = [...new Set(best.map(a => a[0]))].sort((a, b) => a - b); best = best.map(([r, c]) => [used.indexOf(r) + base, c]);
   return [Object.fromEntries(nodes.map((m, i) => [m.id, best[i]])), bestK];
 }
 const { Worker, isMainThread, parentPort, workerData } = require("worker_threads");
 if (!isMainThread) parentPort.postMessage(solve(workerData)); // one region per thread
 else (async () => {
   const b = await chromium.launch(), p = await b.newPage(); await p.goto("file://" + FILE);
-  const webs = await p.evaluate(() => Object.entries(WEB).map(([k, w]) => [k, w.ids.map(id => ({ id, from: WHERE[id].from }))])); await b.close();
-  let out = "/*LAYOUT*/const LAYOUT = { // made by tools/layout.js: move: [row, column]\n";
-  const done = await Promise.all(webs.map(([, nodes]) => new Promise((ok, no) => new Worker(__filename, { workerData: nodes }).on("message", ok).on("error", no))));
-  for (const [i, [k, nodes]] of webs.entries()) { const [at, c] = done[i]; console.log(k, nodes.length, "cost", c.toFixed(1)); out += "  " + Object.entries(at).map(([id, a]) => `"${id}": [${a}]`).join(", ") + ",\n"; }
-  let s = fs.readFileSync(FILE, "utf8"); s = s.replace(/\/\*LAYOUT\*\/const LAYOUT = \{[\s\S]*?\};/, out.replace(/,\n$/, "\n") + "};"); fs.writeFileSync(FILE, s);
+  const webs = await p.evaluate(only => {
+    const S = Object.keys(DATA.about.sore), G = ["trx", "bar", "step", "wall", "floor"], out = only.map(k => ({ k, nodes: WEB[k].ids.filter(m => !DATA.moves[m].gentle).map(id => ({ id, from: WHERE[id].from, d: diffOf[id] })), before: {} }));
+    for (const o of out) o.base = Math.min(...o.nodes.map(x => LAYOUT[x.id] ? LAYOUT[x.id][0] : 9));
+    for (const level of ["", "new", "some"]) for (let i = 0; i < 16; i++) for (let j = 0; j < 32; j++) {
+      state.about = { asked: true, level, sore: S.filter((_, k) => i >> k & 1), lacks: G.filter((_, k) => j >> k & 1) }; setPaths();
+      for (const o of out) { const main = o.nodes.map(x => x.id).filter(m => WHERE[m].level); for (const a of main) for (const c of main) if (WHERE[a].level < WHERE[c].level) o.before[a + " " + c] = 1; }
+    }
+    return out.map(o => ({ ...o, before: Object.keys(o.before).map(x => x.split(" ")) }));
+  }, process.argv.slice(2)); await b.close();
+  const done = await Promise.all(webs.map(w => new Promise((ok, no) => new Worker(__filename, { workerData: w }).on("message", ok).on("error", no))));
+  let s = fs.readFileSync(FILE, "utf8");
+  webs.forEach((w, i) => { const [at, c] = done[i]; console.log(w.k, w.nodes.length, "cost", c.toFixed(1), "out of order:", w.before.filter(([a, b]) => at[a][0] >= at[b][0]).join(" / ") || "none");
+    s = s.replace(/\/\*LAYOUT\*\/const LAYOUT = \{[\s\S]*?\n\};/, L => { for (const id in at) L = L.includes(`"${id}": [`) ? L.replace(new RegExp(`"${id}": \\[[\\d,]+\\]`), `"${id}": [${at[id]}]`) : L.replace(/\n\};$/, `, "${id}": [${at[id]}]\n};`); return L; }); });
+  fs.writeFileSync(FILE, s);
 })();

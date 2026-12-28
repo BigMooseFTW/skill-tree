@@ -2,7 +2,7 @@
 
 A personal calisthenics tracker in one file, `index.html`. No frameworks, build step, accounts or backend.
 
-**What it does:** a skill tree of 215 moves grouped by main muscle, with animated how-tos, a Bronze to Diamond rank ladder for every move, gear swaps, the placement test, and the full-body workout with set logging, a rest timer, last session's numbers, a pain button, levels that move up, body weight with a graph and estimated load, tape measurements, body fat and FFMI, history, badges, and backup and restore.
+**What it does:** a skill tree of 235 moves grouped by main muscle, with animated how-tos, a Bronze to Diamond rank ladder for every move, gear swaps, the placement test, and the full-body workout with set logging, a rest timer, last session's numbers, a pain button, levels that move up, body weight with a graph and estimated load, tape measurements, body fat and FFMI, history, badges, and backup and restore.
 
 - Edit moves, targets, rank ladders and gear in the `DATA` object at the top of the script. The drawings are in `FIGURES`, keyed by the same move ids.
 - Moves are grouped twice: `muscles` for the tree, `branches` for the five tracks that make up each full-body workout.
@@ -17,6 +17,7 @@ A personal calisthenics tracker in one file, `index.html`. No frameworks, build 
 - `cover` says which harder moves cover an easier one in a lock, so nobody has to go back and log it.
 - `about` holds the first-open questions, the moves left out for each trouble spot, and what a beginner starts with. `paths` holds the workout path for people with a trouble spot, missing gear or a fresh start; `setPaths()` builds it. Everyone else follows `branches`. Saves without an `about` field are never asked.
 - `whole` in the save is the "Show the whole tree" switch. Off (the default for new people), `reveal()` shows moves up to your level plus the next step.
+- `gentle: true` marks rehab-style moves (`repHold` is seconds per rep). Only people with a trouble spot or just starting see them. `paths.sore`, `loosen`, `balance`, `pain` and `safety` go with them. Their figures and rows sit on top of the older tree rows, so the tree is unchanged when they're hidden.
 - `warmup` picks the short warm-up before a normal workout. Nothing in it is saved as a result.
 - `max.warm`, `max.climb` and `max.tempo` set the warm-up steps before a max test, the step-by-step climb for skills, and the optional tempo maxes.
 - `miss` sets what happens when a set falls short, `noFail` lists moves that are never taken to failure, and `showcase` picks the unlocks a move shows first.
